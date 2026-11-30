@@ -8,6 +8,8 @@ export const PERMS = [
   'rental.read.assigned', // только назначенные выдачи/возвраты
   'rental.write', // заявки, брони, изменение заказов
   'rental.inspect', // осмотры при выдаче и возврате
+  'rental.edit', // полное редактирование заказа на любом этапе
+  'price.approve', // индивидуальная цена аренды: применяется сразу и согласует запросы сотрудников
   'leads.rental',
   'leads.sales',
   'leads.service',
@@ -41,7 +43,7 @@ export type Perm = (typeof PERMS)[number];
 
 /** Подписи прав для экрана «Сотрудники», по разделам. */
 export const PERM_GROUPS: { title: string; perms: [Perm, string][] }[] = [
-  { title: 'Прокат', perms: [['rental.read', 'Все заказы, календарь, «Сегодня»'], ['rental.read.assigned', 'Только назначенные выдачи и возвраты'], ['rental.write', 'Создание и изменение заказов, брони'], ['rental.inspect', 'Осмотры при выдаче и возврате'], ['leads.rental', 'Заявки проката'], ['tg.rental', 'Приложение Telegram: «Прокат»']] },
+  { title: 'Прокат', perms: [['rental.read', 'Все заказы, календарь, «Сегодня»'], ['rental.read.assigned', 'Только назначенные выдачи и возвраты'], ['rental.write', 'Создание и изменение заказов, брони'], ['rental.edit', 'Полное редактирование заказа на любом этапе'], ['price.approve', 'Индивидуальная цена без согласования и согласование запросов'], ['rental.inspect', 'Осмотры при выдаче и возврате'], ['leads.rental', 'Заявки проката'], ['tg.rental', 'Приложение Telegram: «Прокат»']] },
   { title: 'Продажи и сервис', perms: [['leads.sales', 'Рабочая зона «Продажи»'], ['leads.service', 'Рабочая зона «Сервис»'], ['sales.catalog', 'Авто в продаже и сайт автосалона'], ['service.site', 'Сайт сервиса: услуги и тексты'], ['tg.app', 'Приложение Telegram: «Салон»'], ['tg.drafts', 'Приложение Telegram: вкладка «Черновики»']] },
   { title: 'Клиенты', perms: [['customers.read', 'Просмотр клиентов'], ['customers.write', 'Редактирование клиентов'], ['customer.docs.view', 'Документы клиентов']] },
   { title: 'Автопарк', perms: [['fleet.read', 'Просмотр автомобилей'], ['fleet.write', 'Изменение автомобилей, блокировки, ТО'], ['vehicle.sensitive', 'VIN и госномер'], ['tariff.edit', 'Изменение тарифов']] },
@@ -55,7 +57,7 @@ const ROLES: Record<string, { label: string; directions: Direction[]; perms: Per
   rental_head: {
     label: 'Руководитель проката',
     directions: ['rental'],
-    perms: ['rental.read', 'rental.write', 'rental.inspect', 'leads.rental', 'customers.read', 'customers.write', 'customer.docs.view', 'fleet.read', 'fleet.write', 'vehicle.sensitive', 'tariff.edit', 'discount.apply', 'payment.accept', 'refund.issue', 'deposit.withhold.request', 'deposit.withhold.approve', 'ledger.reverse', 'finance.view', 'export.run', 'tg.rental', 'records.delete'],
+    perms: ['rental.read', 'rental.write', 'rental.inspect', 'rental.edit', 'price.approve', 'leads.rental', 'customers.read', 'customers.write', 'customer.docs.view', 'fleet.read', 'fleet.write', 'vehicle.sensitive', 'tariff.edit', 'discount.apply', 'payment.accept', 'refund.issue', 'deposit.withhold.request', 'deposit.withhold.approve', 'ledger.reverse', 'finance.view', 'export.run', 'tg.rental', 'records.delete'],
   },
   rental_manager: {
     label: 'Менеджер проката',

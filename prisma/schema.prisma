@@ -344,6 +344,11 @@ model LedgerEntry {
   createdAt      DateTime     @default(now())
 }
 
+// Разрешение удалить операции заказа: существует только внутри транзакции полного удаления заказа.
+model LedgerPurge {
+  orderId String @id
+}
+
 model WithholdRequest {
   id           String    @id @default(cuid())
   orderId      String
@@ -354,6 +359,22 @@ model WithholdRequest {
   decidedBy    String?
   decidedAt    DateTime?
   createdAt    DateTime  @default(now())
+}
+
+// Индивидуальная цена аренды: ставка за сутки (с водителем — за час).
+// Руководитель применяет сразу, запрос сотрудника ждёт его решения.
+model PriceRequest {
+  id          String    @id @default(cuid())
+  orderId     String
+  rate        Int? // копейки; пусто — вернуть цену по тарифу
+  reason      String
+  status      String    @default("pending") // pending | approved | rejected
+  requestedBy String
+  decidedBy   String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([orderId])
 }
 
 // ---------- Журнал изменений ----------

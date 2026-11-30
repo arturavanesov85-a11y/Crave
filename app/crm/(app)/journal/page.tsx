@@ -5,6 +5,7 @@ import { fmtDateTime } from '@/lib/dates';
 import { can, type Perm } from '@/lib/permissions';
 import { usersById } from '@/lib/crm-data';
 import { DELETED_ENTITY } from '@/lib/trash';
+import { KIND_LABEL as LEDGER_LABEL } from '@/lib/ledger';
 import { STATUS_LABEL } from '@/lib/orders';
 import { LEAD_KIND } from '@/lib/workspace';
 import { CHANNELS } from '@/lib/channels';
@@ -44,6 +45,14 @@ function Snapshot({ rec, names }: { rec: Rec; names: (id: unknown) => string }) 
         {nested.map((n, i) => <div key={i}><span className="k">{'title' in n ? 'Автомобиль' : 'Клиент'}</span>{String(n.title ?? n.fullName ?? '')}{n.phone ? <span className="text-2">+{String(n.phone)}</span> : null}</div>)}
         {scalars.map(([k, v]) => <div key={k}><span className="k">{FIELD[k] ?? k}</span><span style={{ whiteSpace: 'pre-wrap' }}>{VALUE[k]?.[String(v)] ?? fmt(v)}</span></div>)}
       </dl>
+      {(rec.ledger as Rec[] | undefined)?.length ? (
+        <div className="stack" style={{ gap: 4 }}>
+          <strong className="small">Удалённые денежные операции</strong>
+          <ul className="list small">
+            {(rec.ledger as Rec[]).map((e, i) => <li key={i}><span className="muted" style={{ flex: '0 0 120px' }}>{fmt(e.createdAt)}</span><span className="grow">{LEDGER_LABEL[String(e.kind)] ?? String(e.kind)} · {String(e.basis)}</span><span>{(Number(e.amount) / 100).toLocaleString('ru-RU')} ₽</span></li>)}
+          </ul>
+        </div>
+      ) : null}
       {history.length ? (
         <ul className="list small">
           {history.map((h, i) => <li key={i}><span className="muted" style={{ flex: '0 0 120px' }}>{fmt(h.at)}</span><span className="grow" style={{ whiteSpace: 'pre-wrap' }}>{String(h.text)}</span><span className="muted">{h.who ? names(h.who) : 'система'}</span></li>)}

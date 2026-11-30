@@ -54,6 +54,9 @@ export type Quote =
       includedKm: number;
       overmileagePerKm: number;
       assumptions: string[];
+      /** Индивидуальная цена: суточная (или часовая с водителем) ставка задана вручную и согласована. */
+      customRate?: boolean;
+      rateReason?: string | null;
     };
 
 export function tierLabel(minDays: number, tiers: Tier[]): string {
@@ -85,6 +88,8 @@ export function quote(input: {
   services?: ServiceSelection[];
   extras?: ExtraServiceDef[];
   discount?: Discount;
+  /** Индивидуальная ставка в копейках: за сутки, а для аренды с водителем — за час. Пусто — по тарифу. */
+  rate?: { amount: number; reason: string } | null;
 }): Quote {
   const { pickupAt, returnAt, tariff, rules } = input;
   const minutes = Math.round((returnAt.getTime() - pickupAt.getTime()) / 60000);
@@ -96,7 +101,8 @@ export function quote(input: {
   if (days < rules.minDays) return { ok: false, error: `Минимальный срок аренды — ${rules.minDays} сут.` };
 
   const tier = pickTier(days, tariff.tiers);
-  const rent = tier.dailyRate * days;
+  const dailyRate = input.rate?.amount ?? tier.dailyRate;
+  const rent = dailyRate * days;
 
   const lines: QuoteLine[] = [];
   for (const sel of input.services ?? []) {
@@ -125,7 +131,7 @@ export function quote(input: {
     if (p.type === 'none') payNow = 0;
     else if (p.type === 'percent') payNow = Math.round((total * p.value) / 100);
     else if (p.type === 'fixed') payNow = Math.min(total, p.value);
-    else if (p.type === 'first_day') payNow = Math.min(total, tier.dailyRate);
+    else if (p.type === 'first_day') payNow = Math.min(total, dailyRate);
   }
 
   return {
@@ -135,7 +141,7 @@ export function quote(input: {
     hours: null,
     hourlyRate: null,
     tier: { minDays: tier.minDays, label: tierLabel(tier.minDays, tariff.tiers) },
-    dailyRate: tier.dailyRate,
+    dailyRate,
     rent,
     services: lines,
     servicesTotal,
@@ -148,13 +154,14 @@ export function quote(input: {
     includedKm: tariff.includedKmPerDay * days,
     overmileagePerKm: tariff.overmileagePerKm,
     assumptions: rules.assumptions,
+    ...(input.rate ? { customRate: true, rateReason: input.rate.reason } : {}),
   };
 }
 
 /** Почасовая аренда с водителем: часы округляются вверх, минимум DRIVER_MIN_HOURS. Пробег и сутки не считаются. */
 function hourlyQuote(input: Parameters<typeof quote>[0], minutes: number): Quote {
   const { tariff, rules } = input;
-  const rate = tariff.driverPerHour;
+  const rate = input.rate?.amount ?? tariff.driverPerHour;
   if (!rate) return { ok: false, error: 'Для автомобиля не задана ставка с водителем' };
   const hours = Math.ceil(minutes / 60);
   if (hours < DRIVER_MIN_HOURS) return { ok: false, error: `Аренда с водителем — от ${DRIVER_MIN_HOURS} часов` };
@@ -204,6 +211,7 @@ function hourlyQuote(input: Parameters<typeof quote>[0], minutes: number): Quote
     includedKm: 0,
     overmileagePerKm: 0,
     assumptions: rules.assumptions,
+    ...(input.rate ? { customRate: true, rateReason: input.rate.reason } : {}),
   };
 }
 

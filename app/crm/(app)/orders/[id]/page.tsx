@@ -11,6 +11,7 @@ import { eligibility } from '@/lib/customers';
 import { formatPhone, freeAlternatives, returnExtras, STATUS_LABEL, type QuoteOk, type Terms } from '@/lib/orders';
 import { can } from '@/lib/permissions';
 import { ActionDialog, ActionForm } from '@/components/crm/ActionForm';
+import { orderEditAction, orderPriceAction, priceDecisionAction } from '../../../actions';
 import { assignAction, cancelOrderAction, chargeAction, completeOrderAction, commentAction, extendOrderAction, moneyAction, orderStepAction, replaceVehicleAction, reverseAction, withholdDecisionAction, withholdRequestAction } from '../../../actions';
 
 export const metadata = { title: 'Заказ' };
@@ -46,13 +47,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   if (!o) notFound();
   if (!can(user, 'rental.read') && o.handoverId !== user.id) redirect('/crm/no-access');
 
-  const [users, holds, withholds, openDamages, staff] = await Promise.all([
+  const [users, holds, withholds, openDamages, staff, priceReqs, allVehicles] = await Promise.all([
     usersById(),
     holdInfo([o.id]),
     db.withholdRequest.findMany({ where: { orderId: id }, orderBy: { createdAt: 'desc' } }),
     db.damage.findMany({ where: { vehicleId: o.vehicleId, status: 'open' }, orderBy: { createdAt: 'desc' } }),
     db.user.findMany({ where: { isActive: true, role: { in: ['owner', 'rental_head', 'rental_manager', 'handover'] } }, orderBy: { fullName: 'asc' } }),
+    db.priceRequest.findMany({ where: { orderId: id }, orderBy: { createdAt: 'desc' } }),
+    can(user, 'rental.edit') ? db.vehicle.findMany({ select: { id: true, title: true }, orderBy: { title: 'asc' } }) : Promise.resolve([]),
   ]);
+  const pendingPrice = priceReqs.find((r) => r.status === 'pending');
   const name = (uid: string | null) => (uid ? users.get(uid)?.fullName ?? '—' : '—');
   const terms = json<Terms>(o.termsSnapshot, null as never);
   const el = eligibility(o.customer);
@@ -135,7 +139,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {hold && hold.kind === 'hold' ? <span className={`tag ${hold.active ? '' : 'warn'}`}>{hold.active ? `Резерв до ${fmtDateTime(hold.expiresAt)}` : 'Резерв истёк'}</span> : null}
           <div className="grow" />
           {next}
-          {can(user, 'records.delete') && can(user, 'rental.write') ? <ActionForm action={deleteRecordAction} hidden={{ kind: 'order', id }} submit="Удалить" variant="danger" confirm={`Удалить заказ ${o.number}? Он пропадёт из CRM и календаря, копия останется в журнале.`} /> : null}
+          {can(user, 'records.delete') && can(user, 'rental.write') ? <ActionForm action={deleteRecordAction} hidden={{ kind: 'order', id }} submit="Удалить" variant="danger" confirm={`Удалить заказ ${o.number} полностью? Вместе с ним удалятся все оплаты, начисления, залог и осмотры — они пропадут из финансов. Копия останется в журнале.`} /> : null}
         </div>
         <div className="facts-grid">
           <div><span className="k">Клиент</span>{can(user, 'customers.read') ? <Link href={`/crm/customers/${o.customerId}`} style={{ fontWeight: 600, color: 'var(--text)' }}>{o.customer.fullName}</Link> : <strong>{o.customer.fullName}</strong>}<a href={`tel:+${o.customer.phone}`} className="text-2">{formatPhone(o.customer.phone)}</a>{el.issues.map((i) => <span key={i} className="warn small">{i}</span>)}{el.unknown.length && ['new', 'negotiation', 'confirmed'].includes(o.status) ? <span className="muted small">не заполнено: {el.unknown.join(', ')}</span> : null}</div>
@@ -173,6 +177,20 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             ) : null}
           </div>
         ) : null}
+        {can(user, 'rental.edit') ? (
+          <div className="wrap-row">
+            <ActionDialog label="Редактировать заказ" title={`Редактирование заказа ${o.number}`} action={orderEditAction} submit="Сохранить" hidden={{ id }} description="Доступно на любом этапе. Бронь машины переносится с проверкой занятости. Цена пересчитывается по тарифу заказа (при замене машины — по тарифу новой); если начисления уже проведены, разница проводится отдельной строкой.">
+              <label className="field">Автомобиль<select className="input" name="vehicleId" defaultValue={o.vehicleId}>{allVehicles.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}</select></label>
+              <div className="grid-2 stack-sm">
+                <label className="field">Выдача<input className="input" type="datetime-local" name="pickupAt" defaultValue={toLocalInput(o.pickupAt)} required /></label>
+                <label className="field">Возврат<input className="input" type="datetime-local" name="returnAt" defaultValue={toLocalInput(o.returnAt)} required /></label>
+                <label className="field">Фактическая выдача<input className="input" type="datetime-local" name="actualPickupAt" defaultValue={o.actualPickupAt ? toLocalInput(o.actualPickupAt) : ''} /></label>
+                <label className="field">Фактический возврат<input className="input" type="datetime-local" name="actualReturnAt" defaultValue={o.actualReturnAt ? toLocalInput(o.actualReturnAt) : ''} /></label>
+              </div>
+              <p className="muted small">Клиент меняется в его карточке, ответственные — кнопкой «Назначить», деньги — во вкладке «Оплаты».</p>
+            </ActionDialog>
+          </div>
+        ) : null}
       </section>
 
       {blocker ? (
@@ -201,6 +219,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       <tr><td className="muted">Оплачиваемый срок</td><td className="num">{daysWord(q.days)}</td></tr>
                     </>
                   )}
+                  {q.customRate ? <tr><td className="muted">Индивидуальная цена</td><td className="num gold">{rub(q.hours ? q.hourlyRate ?? 0 : q.dailyRate)} / {q.hours ? 'час' : 'сутки'} · {q.rateReason}</td></tr> : null}
                   <tr><td className="muted">Аренда</td><td className="num">{rub(q.rent)}</td></tr>
                   {q.services.map((s) => <tr key={s.code}><td className="muted">{s.name}</td><td className="num">{s.qty} {s.unit} · {rub(s.amount)}</td></tr>)}
                   <tr><td className="muted">Скидка</td><td className="num">{q.discount ? `${rub(q.discount)} · ${q.discountReason}` : 'нет'}</td></tr>
@@ -210,6 +229,26 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   <tr><td className="muted">Подготовка после аренды</td><td className="num">{terms.prepBufferMinutes / 60} ч</td></tr>
                   {terms.assumptions.length ? <tr><td className="muted">Не утверждены</td><td className="gold" style={{ textAlign: 'right' }}>{terms.assumptions.join(', ')}</td></tr> : null}
                 </tbody></table>
+                {pendingPrice ? (
+                  <div className="notice">
+                    <strong>На согласовании: {pendingPrice.rate == null ? 'цена по тарифу' : `${rub(pendingPrice.rate)} / ${q.hours ? 'час' : 'сутки'}`}</strong> · {pendingPrice.reason} · запросил {name(pendingPrice.requestedBy)}
+                    {can(user, 'price.approve') ? (
+                      <span className="wrap-row" style={{ marginTop: 8 }}>
+                        <ActionForm action={priceDecisionAction} hidden={{ requestId: pendingPrice.id, decision: 'approve' }} submit="Согласовать" />
+                        <ActionForm action={priceDecisionAction} hidden={{ requestId: pendingPrice.id, decision: 'reject' }} submit="Отклонить" variant="quiet" />
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+                {write && !['cancelled', 'no_show'].includes(o.status) && !pendingPrice ? (
+                  <div className="wrap-row">
+                    <ActionDialog label="Индивидуальная цена" title="Индивидуальная цена аренды" action={orderPriceAction} submit={can(user, 'price.approve') ? 'Применить' : 'Отправить на согласование'} hidden={{ id }} description={`${can(user, 'price.approve') ? 'Цена применится сразу.' : 'Цена применится после согласования руководителем — ему придёт запрос в Telegram.'} Итог пересчитывается; если начисления уже проведены, разница проводится отдельной строкой.`}>
+                      <label className="field">Цена за {q.hours ? 'час с водителем' : 'сутки'}, ₽<input className="input" name="rate" inputMode="decimal" defaultValue={(q.hours ? q.hourlyRate ?? 0 : q.dailyRate) / 100} required /></label>
+                      <label className="field">Причина<input className="input" name="reason" placeholder="Постоянный клиент, длительная аренда…" required /></label>
+                    </ActionDialog>
+                    {q.customRate ? <ActionForm action={orderPriceAction} hidden={{ id, reset: '1' }} submit="Вернуть цену по тарифу" variant="quiet" confirm={can(user, 'price.approve') ? 'Вернуть цену по тарифу?' : 'Отправить на согласование возврат цены по тарифу?'} /> : null}
+                  </div>
+                ) : null}
               </>
             ) : null}
 

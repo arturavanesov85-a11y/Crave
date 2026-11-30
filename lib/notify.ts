@@ -106,6 +106,23 @@ export async function notifyWithholdRequest(requestId: string) {
   ]);
 }
 
+/** Запрос индивидуальной цены — руководителям, с кнопками решения прямо в чате. */
+export async function notifyPriceRequest(requestId: string) {
+  const r = await db.priceRequest.findUnique({ where: { id: requestId } });
+  if (!r || !(await claim(`price:${requestId}`))) return;
+  const o = await loadOrder(r.orderId);
+  if (!o) return;
+  const q = json<{ hours?: number | null; dailyRate?: number; hourlyRate?: number | null }>(o.quoteSnapshot, {});
+  const unit = q.hours ? 'час' : 'сутки';
+  const now = q.hours ? q.hourlyRate ?? 0 : q.dailyRate ?? 0;
+  const by = await db.user.findUnique({ where: { id: r.requestedBy }, select: { fullName: true } });
+  const to = await staffWith(['price.approve']);
+  await deliver('staff', to, `<b>Согласовать цену: ${r.rate == null ? 'по тарифу' : `${rub(r.rate)} / ${unit}`}</b>\nСейчас: ${rub(now)} / ${unit}\n${orderLines(o)}\nПричина: ${esc(r.reason)}\nЗапросил: ${esc(by?.fullName ?? '—')}`, [
+    [{ text: 'Согласовать', data: `pr:a:${r.id}` }, { text: 'Отклонить', data: `pr:r:${r.id}` }],
+    [orderLink(o.id)],
+  ]);
+}
+
 // ---------- По расписанию (каждые 5 минут) ----------
 
 const handlers = (o: { handoverId: string | null; assigneeId: string | null }) => [o.handoverId, o.assigneeId].filter(Boolean) as string[];

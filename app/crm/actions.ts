@@ -17,7 +17,8 @@ import { audit, cancelOrder, completeOrder, confirmOrder, createCrmOrder, event,
 import { saveImages } from '@/lib/files';
 import { allow } from '@/lib/ratelimit';
 import { decideWithhold } from '@/lib/rental-ops';
-import { fire, notifyClientConfirmed, notifyWithholdRequest, sendClientAct } from '@/lib/notify';
+import { decidePrice, editOrder, setPrice } from '@/lib/order-edit';
+import { fire, notifyClientConfirmed, notifyPriceRequest, notifyWithholdRequest, sendClientAct } from '@/lib/notify';
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -195,6 +196,37 @@ export async function commentAction(_: ActionState, fd: FormData): Promise<Actio
     if (!body) throw new Error('Пустой комментарий');
     await db.orderComment.create({ data: { orderId: id, authorId: user.id, body: body.slice(0, 2000) } });
     return 'Добавлено';
+  });
+}
+
+// ---------- Полное редактирование и индивидуальная цена ----------
+
+export async function orderEditAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const user = await guard('rental.edit');
+    const opt = (k: string) => (str(fd, k) ? dt(fd, k) : null);
+    await editOrder(user, str(fd, 'id'), { vehicleId: str(fd, 'vehicleId'), pickupAt: dt(fd, 'pickupAt'), returnAt: dt(fd, 'returnAt'), actualPickupAt: opt('actualPickupAt'), actualReturnAt: opt('actualReturnAt') });
+    return 'Заказ изменён';
+  });
+}
+
+export async function orderPriceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const user = await guard('rental.write');
+    const reset = str(fd, 'reset') === '1';
+    const rate = reset ? null : { amount: money(fd, 'rate'), reason: str(fd, 'reason') };
+    const r = await setPrice(user, str(fd, 'id'), rate, reset ? str(fd, 'reason') || 'вернуть цену по тарифу' : str(fd, 'reason'));
+    if (r.requestId) fire(() => notifyPriceRequest(r.requestId!));
+    return r.applied ? 'Цена применена' : 'Отправлено на согласование руководителю';
+  });
+}
+
+export async function priceDecisionAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const user = await guard('price.approve');
+    const approve = str(fd, 'decision') === 'approve';
+    await decidePrice(user, str(fd, 'requestId'), approve);
+    return approve ? 'Цена согласована' : 'Запрос отклонён';
   });
 }
 

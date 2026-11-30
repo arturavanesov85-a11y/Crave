@@ -22,21 +22,35 @@ export async function deleteLead(user: SessionUser, id: string) {
   return lead;
 }
 
+/** Заказ удаляется полностью — вместе с оплатами, начислениями, осмотрами и запросами. Копия — в журнале. */
 export async function deleteOrder(user: SessionUser, id: string) {
   const o = await db.rentalOrder.findUniqueOrThrow({
     where: { id },
-    include: { customer: { select: { fullName: true, phone: true } }, vehicle: { select: { title: true } }, events: { orderBy: { createdAt: 'asc' } }, comments: { orderBy: { createdAt: 'asc' } }, occupancies: true, _count: { select: { ledger: true, inspections: true } } },
+    include: {
+      customer: { select: { fullName: true, phone: true } }, vehicle: { select: { title: true } },
+      events: { orderBy: { createdAt: 'asc' } }, comments: { orderBy: { createdAt: 'asc' } }, occupancies: true,
+      ledger: { orderBy: { createdAt: 'asc' } }, inspections: { include: { photos: true, damages: true } },
+    },
   });
   need(user, 'rental.write');
-  // Деньги и осмотры — учётные данные: такой заказ не удаляется, а отменяется.
-  if (o._count.ledger) throw new Error('По заказу есть оплаты или начисления — удалить нельзя, его можно только отменить');
-  if (o._count.inspections) throw new Error('По заказу проводились осмотры (машина выдавалась) — удалить нельзя, его можно только отменить');
+  const [withholds, prices] = await Promise.all([db.withholdRequest.findMany({ where: { orderId: id } }), db.priceRequest.findMany({ where: { orderId: id } })]);
+  const inspIds = o.inspections.map((i) => i.id);
   await db.$transaction(async (tx) => {
     await tx.occupancy.deleteMany({ where: { orderId: id } });
     await tx.withholdRequest.deleteMany({ where: { orderId: id } });
+    await tx.priceRequest.deleteMany({ where: { orderId: id } });
+    // Журнал операций защищён от удаления триггером; исключение — только для этого заказа и только в этой транзакции.
+    await tx.ledgerPurge.create({ data: { orderId: id } });
+    await tx.ledgerEntry.deleteMany({ where: { orderId: id } });
+    await tx.ledgerPurge.delete({ where: { orderId: id } });
+    if (inspIds.length) {
+      await tx.damage.deleteMany({ where: { inspectionId: { in: inspIds } } });
+      await tx.inspection.deleteMany({ where: { id: { in: inspIds } } });
+    }
     await tx.lead.updateMany({ where: { orderId: id }, data: { orderId: null } });
     await tx.rentalOrder.delete({ where: { id } });
-    await audit(tx, user.id, 'order.delete', 'order', id, { title: `${o.number} · ${o.vehicle.title} · ${o.customer.fullName}`, record: o });
+    const money = o.ledger.reduce((s, e) => s + Math.abs(e.amount), 0);
+    await audit(tx, user.id, 'order.delete', 'order', id, { title: `${o.number} · ${o.vehicle.title} · ${o.customer.fullName}${o.ledger.length ? ` · удалено операций: ${o.ledger.length}` : ''}`, record: { ...o, withholds, prices }, ledgerTurnover: money });
   });
   return o;
 }

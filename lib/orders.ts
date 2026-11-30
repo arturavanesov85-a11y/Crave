@@ -291,7 +291,7 @@ export async function extendOrder(user: SessionUser, id: string, newReturnAt: Da
     // Пересчёт по снимку тарифа заказа, а не по текущему прайсу.
     const services = json<ServiceSelection[]>(o.services, []);
     const extras = await loadExtras();
-    const q = quote({ pickupAt: o.pickupAt, returnAt: newReturnAt, tariff: terms.tariff, rules: { graceMinutes: terms.graceMinutes, minDays: 1, prepayment: null, assumptions: terms.assumptions }, services, extras, discount: old.discount ? { amount: old.discount, reason: old.discountReason ?? '' } : null });
+    const q = quote({ pickupAt: o.pickupAt, returnAt: newReturnAt, tariff: terms.tariff, rules: { graceMinutes: terms.graceMinutes, minDays: 1, prepayment: null, assumptions: terms.assumptions }, services, extras, discount: old.discount ? { amount: old.discount, reason: old.discountReason ?? '' } : null, rate: old.customRate ? { amount: old.hours ? old.hourlyRate ?? 0 : old.dailyRate, reason: old.rateReason ?? '' } : null });
     if (!q.ok) throw new Error(q.error);
 
     await tx.occupancy.update({ where: { id: occ.id }, data: { endsAt: newReturnAt, blockedUntil } });

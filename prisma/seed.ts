@@ -54,7 +54,10 @@ function hash(p: string) {
 async function ensureTriggers() {
   // Журнал операций — только добавление.
   await db.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS ledger_no_update BEFORE UPDATE ON LedgerEntry BEGIN SELECT RAISE(ABORT, 'Журнал операций нельзя изменять — используйте сторно'); END;`);
-  await db.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS ledger_no_delete BEFORE DELETE ON LedgerEntry BEGIN SELECT RAISE(ABORT, 'Журнал операций нельзя удалять — используйте сторно'); END;`);
+  // Удалить операции можно только при полном удалении заказа руководителем (lib/trash.ts): заказ временно
+  // вносится в LedgerPurge. Копия удалённого — в журнале изменений.
+  await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ledger_no_delete;`);
+  await db.$executeRawUnsafe(`CREATE TRIGGER ledger_no_delete BEFORE DELETE ON LedgerEntry WHEN NOT EXISTS (SELECT 1 FROM LedgerPurge WHERE orderId = OLD.orderId) BEGIN SELECT RAISE(ABORT, 'Журнал операций нельзя удалять — используйте сторно'); END;`);
 }
 
 // Дополнения, которые применяются и к уже заполненной базе (не трогают данные пользователей).

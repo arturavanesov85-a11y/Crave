@@ -7,6 +7,7 @@ import { rub } from '@/lib/money';
 import { takeOrder } from '@/lib/orders';
 import { can } from '@/lib/permissions';
 import { decideWithhold } from '@/lib/rental-ops';
+import { decidePrice } from '@/lib/order-edit';
 import { answerCallback, appUrl, editMessage, esc, sendMessage } from '@/lib/telegram';
 
 type Update = {
@@ -58,6 +59,11 @@ export async function POST(req: Request) {
       const r = await decideWithhold(user, rest[1], approve);
       await answerCallback('staff', cb.id, approve ? 'Удержание подтверждено' : 'Удержание отклонено');
       await editMessage('staff', chat, cb.message.message_id, `${original}\n\n<b>${approve ? 'Подтверждено' : 'Отклонено'}: ${esc(user.fullName)}, ${rub(r.amount)}</b>`, [[{ text: 'Открыть заказ', app: appUrl(`/tg/rental/order/${r.orderId}`) }]]);
+    } else if (action === 'pr') {
+      const approve = rest[0] === 'a';
+      const r = await decidePrice(user, rest[1], approve);
+      await answerCallback('staff', cb.id, approve ? 'Цена согласована' : 'Цена отклонена');
+      await editMessage('staff', chat, cb.message.message_id, `${original}\n\n<b>${approve ? 'Согласовано' : 'Отклонено'}: ${esc(user.fullName)}</b>`, [[{ text: 'Открыть заказ', app: appUrl(`/tg/rental/order/${r.orderId}`) }]]);
     } else {
       await answerCallback('staff', cb.id, 'Кнопка устарела');
     }
