@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { db, json } from '@/lib/db';
 import { fmtDateTime } from '@/lib/dates';
-import { isActive } from '@/lib/booking';
+import { isActive, isOverdue } from '@/lib/booking';
 import { can } from '@/lib/permissions';
 import { rub } from '@/lib/money';
 import { DRIVER_MIN_HOURS, type Tier } from '@/lib/pricing';
@@ -18,7 +18,7 @@ export default async function Vehicles() {
   const vehicles = await db.vehicle.findMany({
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     include: {
-      occupancies: { where: { releasedAt: null, blockedUntil: { gt: now } }, include: { order: true }, orderBy: { startsAt: 'asc' } },
+      occupancies: { where: { releasedAt: null, OR: [{ blockedUntil: { gt: now } }, { kind: 'rental', order: { status: 'issued' } }] }, include: { order: true }, orderBy: { startsAt: 'asc' } },
       documents: true,
       damages: { where: { status: 'open' } },
       tariffs: { where: { status: 'active' }, orderBy: { validFrom: 'desc' }, take: 1 },
@@ -27,7 +27,7 @@ export default async function Vehicles() {
 
   const rows: VehicleRow[] = vehicles.map((v) => {
     const occ = v.occupancies.filter((o) => isActive(o, now));
-    const current = occ.find((o) => o.startsAt <= now && o.endsAt > now) ?? occ.find((o) => o.kind === 'rental');
+    const current = occ.find((o) => o.startsAt <= now && o.endsAt > now) ?? occ.find((o) => isOverdue(o, now));
     const next = occ.find((o) => o.startsAt > now);
     const expiring = v.documents.filter((d) => d.validUntil && d.validUntil < new Date(now.getTime() + 30 * 86400000));
     const t = v.tariffs[0];
@@ -47,7 +47,7 @@ export default async function Vehicles() {
       state: current?.kind === 'rental' ? 'В аренде' : COND_LABEL[v.condition],
       stateTone: v.condition === 'ready' ? 'ok' : v.condition === 'unavailable' ? 'warn' : '',
       damages: v.damages.length,
-      current: current ? { label: current.order?.number ?? current.note ?? '', href: current.orderId ? `/crm/orders/${current.orderId}` : null, until: fmtDateTime(current.endsAt), overdue: current.kind === 'rental' && current.endsAt < now } : null,
+      current: current ? { label: current.order?.number ?? current.note ?? '', href: current.orderId ? `/crm/orders/${current.orderId}` : null, until: fmtDateTime(current.endsAt), overdue: isOverdue(current, now) } : null,
       next: next ? { label: next.order?.number ?? next.note ?? '', href: next.orderId ? `/crm/orders/${next.orderId}` : null, at: fmtDateTime(next.startsAt) } : null,
       mileage: `${v.mileageKm.toLocaleString('ru-RU')} км`,
       docs: expiring.length ? expiring.map((d) => d.title).join(', ') : null,

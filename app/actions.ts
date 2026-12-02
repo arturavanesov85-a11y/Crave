@@ -1,6 +1,7 @@
 'use server';
 
 // Приём заявок со всех публичных сайтов. Защита: скрытое поле, частота, ключ идемпотентности.
+import { channelFromUtm } from '@/lib/channels';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -104,6 +105,7 @@ export async function submitLead(_: FormState, fd: FormData): Promise<FormState>
         data: {
           direction: d.direction,
           site: d.direction,
+          channel: channelFromUtm(utmFrom(fd)),
           kind: d.kind,
           name: d.name,
           phone,

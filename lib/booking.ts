@@ -46,12 +46,17 @@ export function isActive(o: Pick<Occupancy, 'releasedAt' | 'kind' | 'expiresAt'>
   return true;
 }
 
+/** Просрочен ли возврат: срок вышел, а машину ещё не приняли. После возврата заказ уже не «выдан», и остаётся только подготовка. */
+export function isOverdue(o: Pick<Occupancy, 'kind' | 'endsAt'> & { order?: { status: string } | null }, now = new Date()) {
+  return o.kind === 'rental' && o.endsAt < now && (!o.order || o.order.status === 'issued');
+}
+
 /**
  * Фактическая граница занятости. Просроченная аренда продолжает занимать машину
  * до текущего момента плюс подготовка.
  */
-export function effectiveBlockedUntil(o: Pick<Occupancy, 'kind' | 'blockedUntil' | 'endsAt'>, bufferMin: number, now = new Date()) {
-  if (o.kind === 'rental' && o.endsAt < now) return addMinutes(now, bufferMin);
+export function effectiveBlockedUntil(o: Pick<Occupancy, 'kind' | 'blockedUntil' | 'endsAt'> & { order?: { status: string } | null }, bufferMin: number, now = new Date()) {
+  if (isOverdue(o, now)) return addMinutes(now, bufferMin);
   return o.blockedUntil;
 }
 
@@ -66,7 +71,7 @@ export async function findConflict(
   const now = new Date();
   const rows = await tx.occupancy.findMany({
     where: { vehicleId, releasedAt: null, id: { notIn: excludeIds }, startsAt: { lt: blockedUntil } },
-    include: { order: { select: { number: true, id: true } } },
+    include: { order: { select: { number: true, id: true, status: true } } },
     orderBy: { startsAt: 'asc' },
   });
   for (const o of rows) {

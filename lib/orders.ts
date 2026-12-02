@@ -1,5 +1,6 @@
 // Заказ аренды: статусы, переходы, бронь, продление, замена машины, отмена.
 
+import { channelFromUtm } from './channels';
 import type { Prisma } from '@prisma/client';
 import { db, json } from './db';
 import { addMinutes, daysWord, fmtDateTime } from './dates';
@@ -139,6 +140,7 @@ export async function createSiteRequest(input: {
       data: {
         direction: 'rental',
         site: 'rental',
+        channel: channelFromUtm(input.utm),
         kind: 'booking_request',
         name: input.name,
         phone: input.phone,

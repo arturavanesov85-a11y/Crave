@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { db, json } from '@/lib/db';
 import { fmtDate, fmtDateTime, toLocalInput } from '@/lib/dates';
-import { isActive, KIND_LABEL } from '@/lib/booking';
+import { isActive, isOverdue, KIND_LABEL } from '@/lib/booking';
 import { can } from '@/lib/permissions';
 import { rub } from '@/lib/money';
 import { DRIVER_MIN_HOURS, tierLabel, type Tier } from '@/lib/pricing';
@@ -32,7 +32,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
       tariffs: { orderBy: { validFrom: 'desc' } },
       documents: { orderBy: { validUntil: 'asc' } },
       damages: { orderBy: { createdAt: 'desc' } },
-      occupancies: { where: { releasedAt: null, blockedUntil: { gt: now } }, include: { order: true }, orderBy: { startsAt: 'asc' } },
+      occupancies: { where: { releasedAt: null, OR: [{ blockedUntil: { gt: now } }, { kind: 'rental', order: { status: 'issued' } }] }, include: { order: true }, orderBy: { startsAt: 'asc' } },
       orders: { orderBy: { pickupAt: 'desc' }, take: 20, include: { customer: true } },
     },
   });
@@ -63,7 +63,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
       <Link href="/crm/vehicles" className="small">← Автомобили</Link>
       <div className="toolbar">
         <h1>{v.title}</h1>
-        <span className={`tag ${v.condition === 'ready' ? 'ok' : ''}`}>{occ.some((o) => o.kind === 'rental' && o.startsAt <= now) ? 'В аренде' : COND_LABEL[v.condition]}</span>
+        <span className={`tag ${v.condition === 'ready' ? 'ok' : ''}`}>{occ.some((o) => o.kind === 'rental' && o.startsAt <= now && (o.endsAt > now || isOverdue(o, now))) ? 'В аренде' : COND_LABEL[v.condition]}</span>
         <div className="grow" />
         {v.condition === 'preparing' && (fw || can(user, 'rental.inspect')) ? <ActionForm action={vehicleConditionAction} hidden={{ vehicleId: id, condition: 'ready' }} submit="Готов к выдаче" /> : null}
         {fw ? (

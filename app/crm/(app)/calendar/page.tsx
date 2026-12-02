@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { addMinutes, fmtDateTime, parseLocal, startOfLocalDay, toLocalInput } from '@/lib/dates';
-import { isActive, KIND_LABEL } from '@/lib/booking';
+import { isActive, isOverdue, KIND_LABEL } from '@/lib/booking';
 import { can } from '@/lib/permissions';
 import { loadSettings } from '@/lib/rules';
 
@@ -62,7 +62,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     : view === 'month' ? new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', month: 'long', year: 'numeric' }).format(start)
     : `${new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'short' }).format(start)} – ${new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'short', year: 'numeric' }).format(addMinutes(end, -1))}`;
 
-  const overdueCount = occ.filter((o) => o.kind === 'rental' && o.endsAt < now).length;
+  const overdueCount = occ.filter((o) => isOverdue(o, now)).length;
 
   return (
     <>
@@ -97,7 +97,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           </div>
           {vehicles.map((v) => {
             const items = occ.filter((o) => o.vehicleId === v.id && isActive(o, now));
-            const rentedNow = items.some((o) => o.kind === 'rental' && o.startsAt <= now);
+            const rentedNow = items.some((o) => o.kind === 'rental' && o.startsAt <= now && (o.endsAt > now || isOverdue(o, now)));
             const [condLabel, condColor] = rentedNow ? ['В аренде', 'var(--text)'] : COND[v.condition] ?? [v.condition, 'var(--text-2)'];
             return (
               <div className="cal-row" key={v.id}>
@@ -115,7 +115,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                     : null}
                   {items.flatMap((o) => {
                     const out = [];
-                    const overdue = o.kind === 'rental' && o.endsAt < now;
+                    const overdue = isOverdue(o, now);
                     const bufEnd = overdue ? addMinutes(now, settings.prepBufferMinutes) : o.blockedUntil;
                     const bufStart = overdue ? now : o.endsAt;
                     const pb = pos(bufStart, bufEnd);

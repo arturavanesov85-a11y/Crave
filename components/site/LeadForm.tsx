@@ -6,7 +6,12 @@ import { submitLead, type FormState } from '@/app/actions';
 export function LeadForm({ direction, kind, back, anchor, title, intro, messageLabel = 'Сообщение', carField, carValue, submitLabel = 'Отправить', sent }: { direction: 'rental' | 'sales' | 'service'; kind: 'callback' | 'purchase' | 'service_request' | 'custom_order'; back: string; anchor?: string; title: string; intro?: string; messageLabel?: string; carField?: string; carValue?: string; submitLabel?: string; sent?: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(submitLead, undefined);
   const [key, setKey] = useState('');
-  useEffect(() => setKey(crypto.randomUUID()), []);
+  const [utm, setUtm] = useState<[string, string][]>([]);
+  useEffect(() => {
+    setKey(crypto.randomUUID());
+    // Рекламная метка из адреса страницы — чтобы в CRM был виден источник заявки.
+    setUtm([...new URLSearchParams(location.search)].filter(([k, v]) => k.startsWith('utm_') && v));
+  }, []);
 
   if (sent) {
     return (
@@ -27,6 +32,7 @@ export function LeadForm({ direction, kind, back, anchor, title, intro, messageL
       {anchor ? <input type="hidden" name="anchor" value={anchor} /> : null}
       {carValue ? <input type="hidden" name="car" value={carValue} /> : null}
       <input type="hidden" name="key" value={key} />
+      {utm.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: -9999 }} />
       <div className="grid-2 stack-sm">
         <label className="field">Имя<input className="input" name="name" required autoComplete="name" /></label>
