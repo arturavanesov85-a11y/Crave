@@ -16,5 +16,6 @@ export async function GET(req: Request) {
   const photo = (p: string) => `${rental}/api/avito/photo${p.replace(/\.[a-z]+$/i, '')}.jpg`;
   const [vehicles, cars] = await Promise.all([only === 'sale' ? [] : publicVehicles(), only === 'rental' ? [] : publicSaleCars()]);
   const offers = [...vehicles.map((v) => rentalOffer(v, rental, photo)), ...cars.map((c) => saleOffer(c, sales, photo))].filter((o) => o !== null);
-  return new Response(yandexYml(offers, only === 'sale' ? sales : rental), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' } });
+  const body = Buffer.from(yandexYml(offers), 'utf8');
+  return new Response(body, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': String(body.length), 'Cache-Control': 'no-store' } });
 }

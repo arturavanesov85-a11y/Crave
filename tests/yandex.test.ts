@@ -16,11 +16,11 @@ describe('прайс-лист для Яндекс Бизнеса', () => {
     expect(o.name).toBe('Porsche Cayenne S, 2023');
     expect(o.description).toContain('Матрица & пневма');
     expect(o.description).not.toMatch(/495|crave-auto|CRAVE/);
-    expect(yandexYml([o], 'https://a.ru')).toContain('Матрица &amp; пневма');
+    expect(yandexYml([o])).toContain('Матрица &amp; пневма');
   });
   it('без цены не выгружается, забронированная скрывается', () => {
     expect(saleOffer({ ...car, price: null }, '', (p) => p)).toBeNull();
-    expect(yandexYml([saleOffer({ ...car, status: 'reserved' }, '', (p) => p)!], '')).toContain('available="unknown"');
+    expect(yandexYml([saleOffer({ ...car, status: 'reserved' }, '', (p) => p)!])).toContain('available="unknown"');
   });
 });
 

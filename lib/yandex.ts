@@ -37,7 +37,7 @@ export function rentalOffer(v: PublicVehicle, base: string, photoUrl: (p: string
     'Возраст от 20 лет, стаж от 1,5 лет.',
   ];
   return {
-    id: `rent-${v.id}`, category: 1, available: true, vendor: v.make, price: price / 100,
+    id: `rent${v.id}`, category: 1, available: true, vendor: v.make, price: price / 100,
     name: cut(`Аренда ${noRepeat(v.title)}, ${v.year}, ${v.hourly ? 'с водителем, 1 час' : '1 сутки'}`, 250),
     url: `${base}/avtopark/${v.slug}?${UTM}&utm_campaign=rental`,
     picture: v.photos[0] ? photoUrl(v.photos[0]) : null,
@@ -56,7 +56,7 @@ export function saleOffer(c: SaleCar, base: string, photoUrl: (p: string) => str
   const start = c.equipment.findIndex((l) => /^информация об автомобиле/i.test(l.trim()));
   const text = [...(c.description ?? '').split('\n'), ...c.equipment.slice(start + 1)].map((l) => l.trim()).filter((l) => l && allowed(l));
   return {
-    id: `sale-${c.id}`, category: 2, available: c.status === 'published', vendor: c.make, price: Math.round(c.price / 100),
+    id: `sale${c.id}`, category: 2, available: c.status === 'published', vendor: c.make, price: Math.round(c.price / 100),
     name: cut(`${noRepeat(c.title)}, ${c.year}`, 250),
     url: `${base}/${c.slug}?${UTM}&utm_campaign=sale`,
     picture: c.photos[0] ? photoUrl(c.photos[0]) : null,
@@ -66,17 +66,16 @@ export function saleOffer(c: SaleCar, base: string, photoUrl: (p: string) => str
 }
 
 /** Забронированные машины помечаются available="unknown": Яндекс скрывает их, пока бронь не снята. */
-export function yandexYml(offers: YandexOffer[], site: string, now = new Date()) {
+export function yandexYml(offers: YandexOffer[]) {
   const cats = ([1, 2] as const).filter((c) => offers.some((o) => o.category === c));
-  const date = new Date(now.getTime() + 3 * 3600000).toISOString().slice(0, 19) + '+03:00';
   const body = offers.map((o) => [
-    `<offer id="${esc(o.id)}" available="${o.available ? 'true' : 'unknown'}">`,
-    `<name>${esc(o.name)}</name>`, `<vendor>${esc(o.vendor)}</vendor>`, `<url>${esc(o.url)}</url>`,
+    `<offer id="${esc(o.id)}"${o.available ? '' : ' available="unknown"'}>`,
+    `<name>${esc(o.name)}</name>`, `<vendor>${esc(o.vendor)}</vendor>`,
     `<price>${o.price}</price>`, '<currencyId>RUB</currencyId>', `<categoryId>${o.category}</categoryId>`,
     o.picture ? `<picture>${esc(o.picture)}</picture>` : '',
-    `<shortDescription>${esc(o.short)}</shortDescription>`, `<description>${esc(o.description)}</description>`, '</offer>',
+    `<description>${esc(o.description)}</description>`, `<shortDescription>${esc(o.short)}</shortDescription>`, `<url>${esc(o.url)}</url>`, '</offer>',
   ].join(''));
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<yml_catalog date="${date}"><shop><name>CRAVE</name><company>CRAVE</company><url>${esc(site)}</url>`
-    + `<currencies><currency id="RUB" rate="1"/></currencies><categories>${cats.map((c) => `<category id="${c}">${CATEGORIES[c]}</category>`).join('')}</categories>`
-    + `<offers>\n${body.join('\n')}\n</offers></shop></yml_catalog>\n`;
+  // Состав и порядок элементов — как в образце из справки Яндекс Бизнеса: без даты, магазина и валют из формата Маркета.
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<yml_catalog>\n<shop>\n<categories>${cats.map((c) => `<category id="${c}">${CATEGORIES[c]}</category>`).join('')}</categories>\n`
+    + `<offers>\n${body.join('\n')}\n</offers>\n</shop>\n</yml_catalog>\n`;
 }
