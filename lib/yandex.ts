@@ -8,9 +8,9 @@ import type { publicSaleCars } from './sales';
 import { BODY_LABEL } from './site';
 
 type SaleCar = Awaited<ReturnType<typeof publicSaleCars>>[number];
-export type YandexOffer = { id: string; category: 1 | 2; available: boolean; name: string; vendor: string; price: number; url: string; picture: string | null; short: string; description: string };
+export type YandexOffer = { id: string; category: 1 | 2; available: boolean; name: string; vendor: string; price: number; url: string; picture: string | null; short: string; description: string; /** единица цены — есть только в Excel-шаблоне Яндекса */ unit: 'день' | 'час' | null };
 
-const CATEGORIES = { 1: 'Аренда автомобилей', 2: 'Продажа автомобилей' } as const;
+export const CATEGORIES = { 1: 'Аренда автомобилей', 2: 'Продажа автомобилей' } as const;
 const UTM = 'utm_source=yandex_maps&utm_medium=card';
 
 const esc = (s: string | number) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -19,6 +19,19 @@ const cut = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).
 const noRepeat = (s: string) => s.replace(/(\s)(\S.{3,}?)\s+\2$/i, '$1$2');
 /** Строки с телефонами, ссылками и никами Яндекс не пропускает. */
 const allowed = (l: string) => !/(https?:|www\.|t\.me|@\w|\b[\w-]+\.(ru|com|рф)\b|(\+7|\b8)[\s(-]*\d{3}[\s)-]*\d{3})/i.test(l);
+
+/** Условия аренды, затем описание и комплектация из CRM. Лимит Яндекса — 3000 знаков: лишнее отрезается целыми строками. */
+export function rentalText(terms: string[], description: string | null, equipment: string[]) {
+  const clean = (a: string[]) => a.map((l) => l.trim()).filter((l) => l && allowed(l));
+  const isHead = (l: string) => l.endsWith(':') || (/[А-ЯЁ]{4}/.test(l) && l === l.toUpperCase());
+  const eq = clean(equipment);
+  const out: string[] = clean(terms);
+  const add = (a: string[]) => a.forEach((l, i) => out.push(...(i === 0 || isHead(l) ? ['', l] : [l])));
+  add(clean((description ?? '').split('\n')));
+  add(eq.length && !isHead(eq[0]) ? ['Комплектация:', ...eq] : eq);
+  while (out.join('\n').length > 3000 || !out[out.length - 1] || isHead(out[out.length - 1])) out.pop();
+  return out.join('\n');
+}
 
 export function rentalOffer(v: PublicVehicle, base: string, photoUrl: (p: string) => string): YandexOffer | null {
   const price = v.hourly ? v.tariff.driverPerHour : v.shortRate;
@@ -33,16 +46,15 @@ export function rentalOffer(v: PublicVehicle, base: string, photoUrl: (p: string
     v.hourly ? '' : `Включено ${v.tariff.includedKmPerDay} км в сутки.`,
     v.tariff.deposit ? `Залог от ${rub(v.tariff.deposit)}, возвращается после аренды.` : '',
     `${v.year} год, ${v.powerHp} л.с., привод ${v.drive}, ${v.fuel}.`,
-    v.description ?? '',
     'Возраст от 20 лет, стаж от 1,5 лет.',
   ];
   return {
-    id: `rent${v.id}`, category: 1, available: true, vendor: v.make, price: price / 100,
+    id: `rent${v.id}`, category: 1, unit: v.hourly ? 'час' : 'день', available: true, vendor: v.make, price: price / 100,
     name: cut(`Аренда ${noRepeat(v.title)}, ${v.year}, ${v.hourly ? 'с водителем, 1 час' : '1 сутки'}`, 250),
     url: `${base}/avtopark/${v.slug}?${UTM}&utm_campaign=rental`,
     picture: v.photos[0] ? photoUrl(v.photos[0]) : null,
     short: cut(`${terms} ${v.powerHp} л.с., ${v.year} год.`, 250),
-    description: cut(lines.filter((l) => l && allowed(l)).join('\n'), 3000),
+    description: rentalText(lines, v.description, v.equipment),
   };
 }
 
@@ -56,7 +68,7 @@ export function saleOffer(c: SaleCar, base: string, photoUrl: (p: string) => str
   const start = c.equipment.findIndex((l) => /^информация об автомобиле/i.test(l.trim()));
   const text = [...(c.description ?? '').split('\n'), ...c.equipment.slice(start + 1)].map((l) => l.trim()).filter((l) => l && allowed(l));
   return {
-    id: `sale${c.id}`, category: 2, available: c.status === 'published', vendor: c.make, price: Math.round(c.price / 100),
+    id: `sale${c.id}`, category: 2, unit: null, available: c.status === 'published', vendor: c.make, price: Math.round(c.price / 100),
     name: cut(`${noRepeat(c.title)}, ${c.year}`, 250),
     url: `${base}/${c.slug}?${UTM}&utm_campaign=sale`,
     picture: c.photos[0] ? photoUrl(c.photos[0]) : null,

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
-import { can, directionsOf, roleLabel } from '@/lib/permissions';
+import { can, directionsOf, roleLabel, yandexAccess } from '@/lib/permissions';
 import { db } from '@/lib/db';
 import { logout } from '../actions';
 import { Logo } from '@/components/site/Logo';
@@ -43,6 +43,13 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
       items: [
         ...link('/crm/service-desk', 'Заявки', can(user, 'leads.service'), newService),
         ...link('/crm/service-site', 'Сайт сервиса', can(user, 'service.site')),
+      ],
+    },
+    {
+      label: 'Площадки',
+      items: [
+        ...link('/crm/yandex', 'Яндекс', !!yandexAccess(user)),
+        ...link('/crm/avito', 'Авито', can(user, 'sales.catalog')),
       ],
     },
     ...link('/crm/customers', 'Клиенты', can(user, 'customers.read')),

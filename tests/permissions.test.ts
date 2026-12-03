@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { can, directionsOf, homePath, type Perm } from '@/lib/permissions';
+import { can, directionsOf, homePath, yandexAccess, type Perm } from '@/lib/permissions';
 
 const u = (role: string) => ({ id: 'x', email: 'x', fullName: 'x', role });
 
@@ -51,6 +51,10 @@ describe('права ролей', () => {
     expect(directionsOf(m)).toEqual(['rental', 'sales']);
     const o = { ...u('owner'), perms: [] };
     expect(can(o, 'users.manage')).toBe(true);
+  });
+
+  it('выгрузка в Яндекс — только свои машины', () => {
+    expect(['owner', 'rental_head', 'sales_staff', 'handover', 'service_staff'].map((r) => yandexAccess(u(r)))).toEqual(['all', 'rental', 'sale', null, null]);
   });
 
   it('первая страница зависит от прав', () => {

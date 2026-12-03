@@ -110,6 +110,12 @@ export function directionsOf(user: SessionUser): Direction[] {
   return user.directions ?? ROLES[user.role]?.directions ?? [];
 }
 
+/** Какие машины сотрудник может выгружать: прокат — у кого право менять автопарк, салон — у кого «Авто в продаже». */
+export function yandexAccess(user: SessionUser): 'all' | 'rental' | 'sale' | null {
+  const rental = can(user, 'fleet.write'), sale = can(user, 'sales.catalog');
+  return rental && sale ? 'all' : rental ? 'rental' : sale ? 'sale' : null;
+}
+
 /** Первая доступная страница CRM для сотрудника. */
 export function homePath(user: SessionUser): string {
   if (can(user, 'rental.read') || can(user, 'rental.read.assigned')) return '/crm';

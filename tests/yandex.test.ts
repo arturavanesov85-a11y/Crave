@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { effectiveBlockedUntil, isOverdue } from '@/lib/booking';
 import { addMinutes } from '@/lib/dates';
-import { saleOffer, yandexYml } from '@/lib/yandex';
+import { rentalText, saleOffer, yandexYml } from '@/lib/yandex';
 
 const car = {
   id: 'c1', slug: 'cayenne', status: 'published', title: 'Porsche Cayenne S Cayenne S', make: 'Porsche', model: 'Cayenne', year: 2023, mileageKm: 12000,
@@ -21,6 +21,17 @@ describe('прайс-лист для Яндекс Бизнеса', () => {
   it('без цены не выгружается, забронированная скрывается', () => {
     expect(saleOffer({ ...car, price: null }, '', (p) => p)).toBeNull();
     expect(yandexYml([saleOffer({ ...car, status: 'reserved' }, '', (p) => p)!])).toContain('available="unknown"');
+  });
+});
+
+describe('описание проката', () => {
+  it('сначала условия, затем описание и комплектация из CRM', () => {
+    expect(rentalText(['Цена', 'Залог'], 'Купе V8', ['Люк', 'Звоните +7 495 141 02 20']).split('\n')).toEqual(['Цена', 'Залог', '', 'Купе V8', '', 'Комплектация:', 'Люк']);
+  });
+  it('не длиннее 3000 знаков, обрезка по строкам, без повисшего заголовка', () => {
+    const t = rentalText(['Цена'], null, ['САЛОН', 'x'.repeat(2970), 'МУЛЬТИМЕДИА', 'y'.repeat(50)]);
+    expect(t.length).toBeLessThanOrEqual(3000);
+    expect(t.endsWith('x')).toBe(true);
   });
 });
 
