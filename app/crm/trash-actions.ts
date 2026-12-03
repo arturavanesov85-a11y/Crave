@@ -26,7 +26,7 @@ export async function deleteRecordAction(_: ActionState, fd: FormData): Promise<
       to = '/crm/orders';
     } else if (kind === 'customer') {
       await deleteCustomer(user, id);
-      to = '/crm/customers';
+      to = fd.get('stay') ? null : '/crm/customers';
     } else throw new Error('Неизвестная запись');
     revalidatePath('/crm', 'layout');
     revalidatePath('/tg', 'layout');

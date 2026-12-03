@@ -60,7 +60,7 @@ export async function deleteCustomer(user: SessionUser, id: string) {
   need(user, 'customers.write');
   const mine = directionsOf(user);
   if (user.role !== 'owner' && c.directions.some((d) => !mine.includes(d.direction as never))) throw new Error('Клиент работает и с другим направлением — удалить его может владелец');
-  if (c._count.orders) throw new Error('У клиента есть заказы проката — сначала удалите или оставьте их');
+  if (c._count.orders) throw new Error('У клиента есть заказы проката — сначала удалите их, потом карточку');
   await db.$transaction(async (tx) => {
     // Заявки клиента остаются, просто без карточки.
     await tx.lead.updateMany({ where: { customerId: id }, data: { customerId: null } });

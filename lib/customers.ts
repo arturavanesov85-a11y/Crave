@@ -27,3 +27,9 @@ export function experienceText(exp: number | null) {
 
 /** Виды документов клиента (фото в закрытом хранилище). */
 export const DOC_KIND: Record<string, string> = { passport: 'Паспорт', license: 'Водительское удостоверение', other: 'Другое' };
+
+/** Поиск в списке клиентов: часть имени или от трёх цифр телефона. */
+export function customerSearch(q: string) {
+  const digits = q.replace(/\D/g, '');
+  return q ? { OR: [{ fullName: { contains: q } }, ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : [])] } : {};
+}

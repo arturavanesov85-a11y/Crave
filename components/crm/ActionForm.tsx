@@ -43,7 +43,7 @@ export function ActionForm({ action, children, submit, className, style, variant
 }
 
 /** Кнопка, открывающая диалог с формой действия. */
-export function ActionDialog({ label, title, action, submit, children, variant = 'quiet', hidden, description }: { label: string; title: string; action: Action; submit: string; children?: React.ReactNode; variant?: 'primary' | 'quiet' | 'danger' | 'ghost'; hidden?: Record<string, string>; description?: string }) {
+export function ActionDialog({ label, title, action, submit, children, variant = 'quiet', hidden, description, keepValues }: { label: string; title: string; action: Action; submit: string; children?: React.ReactNode; variant?: 'primary' | 'quiet' | 'danger' | 'ghost'; hidden?: Record<string, string>; description?: string; keepValues?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [key, setKey] = useState(0);
   const cls = variant === 'primary' ? 'btn btn-primary btn-sm' : variant === 'danger' ? 'btn btn-danger btn-sm' : variant === 'ghost' ? 'btn btn-sm' : 'btn btn-quiet btn-sm';
@@ -58,7 +58,7 @@ export function ActionDialog({ label, title, action, submit, children, variant =
           <button type="button" className="btn btn-quiet btn-sm" aria-label="Закрыть" onClick={() => ref.current?.close()}>✕</button>
         </div>
         {description ? <p className="text-2 small" style={{ marginBottom: 12 }}>{description}</p> : null}
-        <ActionForm key={key} action={action} submit={submit} hidden={hidden} className="stack" style={{ gap: 12 }} onDone={() => ref.current?.close()}>
+        <ActionForm key={key} action={action} submit={submit} hidden={hidden} keepValues={keepValues} className="stack" style={{ gap: 12 }} onDone={() => ref.current?.close()}>
           {children}
         </ActionForm>
       </dialog>
