@@ -12,11 +12,19 @@ import { rub } from '@/lib/money';
 import { DRIVER_MIN_HOURS, tierLabel, type Tier } from '@/lib/pricing';
 import { STATUS_LABEL } from '@/lib/orders';
 import { ActionDialog, ActionForm } from '@/components/crm/ActionForm';
-import { damageRepairedAction, expenseAction, releaseBlockAction, tariffAction, tariffTermsAction, vehicleBlockAction, vehicleConditionAction, vehicleCardAction, vehicleDocAction, vehiclePhotoAction, vehiclePhotosUploadAction, vehicleUpdateAction } from '../../../actions';
+import { damageRepairedAction, expenseAction, releaseBlockAction, tariffAction, tariffTermsAction, vehicleBlockAction, vehicleConditionAction, vehicleCardAction, vehicleDocAction, vehiclePhotoAction, vehiclePhotosUploadAction, vehicleRulesAction, vehicleUpdateAction } from '../../../actions';
 import { PhotoSorter } from '@/components/crm/PhotoSorter';
 import { PhotoInput } from '@/components/crm/PhotoInput';
 import { BODY_LABEL, COND_LABEL } from '@/lib/site';
+import { rulesText } from '@/lib/customers';
 import { HourlyToggle } from '@/components/crm/HourlyToggle';
+import { AvitoSection } from '@/components/crm/AvitoSection';
+import { YandexSection } from '@/components/crm/YandexSection';
+import { CAR_CLASS, EXTRA, rentalAvito } from '@/lib/avito-rental';
+import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
+import { rentalYandexProblem } from '@/lib/yandex-offers';
+import { rentAvitoAction } from '../../../avito-rental-actions';
+import { RentCarDialog } from '../../avito/RentCarDialog';
 
 export const metadata = { title: 'Автомобиль' };
 
@@ -43,6 +51,8 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
   const occ = v.occupancies.filter((o) => isActive(o, now));
   const photos = json<string[]>(v.photos, []);
   const hourly = !!active?.driverOnly;
+  const avito = (await rentalAvito()).cars.find((c) => c.v.id === id);
+  const onSite = v.isPublished && !!active;
   const termsFields = (
     <>
       <div style={{ gridColumn: '1 / -1' }}><HourlyToggle defaultChecked={hourly} /></div>
@@ -93,6 +103,11 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
                 <div className="grow"><PhotoInput required label="Добавить фото — можно несколько сразу. Первое фото — обложка в каталоге; лучше ракурс спереди три четверти." /></div>
               </ActionForm>
             ) : null}
+            {fw && photos.length > 1 ? (
+              <ActionForm action={vehiclePhotoAction} hidden={{ vehicleId: id, op: 'platePhoto', on: v.platePhoto ? '0' : '1' }} submit={v.platePhoto ? 'Показывать последнее фото на сайте' : 'Последнее фото — только для Авито'} variant="quiet" className="wrap-row" style={{ gap: 8, alignItems: 'center' }}>
+                <span className="small">{v.platePhoto ? <><span className="tag avito-tag">Только Авито</span> Последнее фото (с госномером) уходит только на Авито, на сайте и в Яндексе его нет.</> : <span className="muted">Если для Авито нужно фото с госномером: загрузите его последним и нажмите кнопку — на сайте оно не появится.</span>}</span>
+              </ActionForm>
+            ) : null}
           </section>
 
           <section className="card pad stack">
@@ -103,6 +118,30 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
               </ActionForm>
             ) : <p className="muted small">{v.year} · {BODY_LABEL[v.bodyType] ?? v.bodyType} · {v.powerHp} л.с. · {v.mileageKm.toLocaleString('ru-RU')} км</p>}
           </section>
+
+          <section className="card pad stack">
+            <h2>Требования к водителю</h2>
+            {fw ? (
+              <ActionForm keepValues action={vehicleRulesAction} hidden={{ vehicleId: id }} submit="Сохранить" className="stack" style={{ gap: 12 }}>
+                <div className="grid-2">
+                  <label className="field">Возраст от, лет<input className="input" name="minAge" type="number" min={18} max={99} defaultValue={v.minAge} required /></label>
+                  <label className="field">Стаж вождения от, лет<input className="input" name="minExperience" type="number" min={0} max={50} defaultValue={v.minExperience} required /></label>
+                </div>
+              </ActionForm>
+            ) : <p>{rulesText(v)}</p>}
+            <p className="muted small">Показываются на странице машины, уходят на Авито и в Яндекс. По ним же проверяется клиент в заказе.</p>
+          </section>
+
+          {avito ? (
+            <AvitoSection
+              carId={id} live={avito.set.on} onSite={onSite} problems={avito.problems} since={avito.set.since ? fmtDateTime(new Date(avito.set.since)) : null} avitoId={avito.set.avitoId} canWrite={fw} action={rentAvitoAction}
+              tag={avitoPlatform({ sent: avito.set.on, problems: avito.problems, ad: findAd(await avitoAds('rental'), `rent-${id}`, avito.set.avitoId), avitoId: avito.set.avitoId })}
+              about="Аккаунт проката, раздел «Аренда авто». Цена, залог и пробег берутся из тарифа, фото — из этой карточки. Модификация по каталогу Авито и описание — в «Настроить»."
+            >
+              <RentCarDialog id={id} title={v.title} year={v.year} set={avito.set} classes={CAR_CLASS} extras={EXTRA} />
+            </AvitoSection>
+          ) : null}
+          <YandexSection kind="rental" id={id} on={v.yandex} problem={await rentalYandexProblem(id)} onSite={onSite} canWrite={fw} />
 
           <section className="card pad stack">
             <h2>Занятость</h2>

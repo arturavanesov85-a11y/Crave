@@ -130,9 +130,13 @@ model Vehicle {
   description    String?
   equipment      String? // JSON-массив строк
   photos         String? // JSON-массив путей к фото, первое — обложка
+  platePhoto     Boolean           @default(false) // последнее фото — с госномером: только для Авито, на сайте не показывается
   vin            String?
   plate          String?
   avito          String? // JSON: поколение, модификация и комплектация по каталогу Авито
+  yandex         Boolean           @default(false) // в прайс-листе Яндекс Бизнеса; от сайта не зависит
+  minAge         Int               @default(20) // требования к водителю: возраст, полных лет
+  minExperience  Int               @default(2) // и стаж, полных лет
   mileageKm      Int               @default(0)
   condition      String            @default("ready") // ready | preparing | maintenance | unavailable
   nextServiceKm  Int?
@@ -425,6 +429,7 @@ model SaleCar {
   avitoStatus  String    @default("off")
   avito        String? // JSON: поля объявления по каталогу Авито (марка, поколение, модификация, цена…)
   avitoSince   DateTime? // когда отправлено на Авито
+  yandex       Boolean   @default(false) // в прайс-листе Яндекс Бизнеса; от сайта не зависит
   createdById  String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime?

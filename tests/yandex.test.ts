@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { effectiveBlockedUntil, isOverdue } from '@/lib/booking';
 import { addMinutes } from '@/lib/dates';
-import { rentalText, saleOffer, yandexYml } from '@/lib/yandex';
+import { avitoPlatform, findAd } from '@/lib/avito-status';
+import { rentalText, saleOffer, yandexPlatform, yandexYml } from '@/lib/yandex';
 
 const car = {
   id: 'c1', slug: 'cayenne', status: 'published', title: 'Porsche Cayenne S Cayenne S', make: 'Porsche', model: 'Cayenne', year: 2023, mileageKm: 12000,
@@ -44,5 +45,35 @@ describe('просрочка возврата', () => {
       expect(isOverdue(occ(s), now)).toBe(false);
       expect(effectiveBlockedUntil(occ(s), 180, now)).toEqual(blockedUntil);
     }
+  });
+});
+
+describe('где размещена машина', () => {
+  const ad = (status: string, reason: string | null = null) => ({ id: '1', status, reason });
+  const label = (p: Partial<Parameters<typeof avitoPlatform>[0]>) => avitoPlatform({ sent: true, problems: [], ad: ad('active'), ...p })?.label ?? null;
+  it('Авито: показывает настоящий статус объявления', () => {
+    expect(label({})).toBe('Авито');
+    expect(label({ ad: undefined })).toBe('Авито');
+    expect(label({ ad: null })).toBe('Авито: ждёт загрузки');
+    expect(avitoPlatform({ sent: true, problems: [], ad: ad('blocked', 'Нужны документы') })).toMatchObject({ label: 'Авито: заблокировано', title: 'Нужны документы', bad: true });
+    expect(label({ problems: ['нет цены'] })).toBe('Авито: не уходит');
+    expect(label({ sent: false })).toBe('Авито: ещё активно');
+    expect(label({ sent: false, ad: null })).toBeNull();
+  });
+  it('проданная: пометка, пока объявление активно, потом пропадает', () => {
+    expect(label({ sold: true })).toBe('Авито: ещё активно');
+    expect(label({ sold: true, ad: ad('removed') })).toBeNull();
+  });
+  it('объявление ищется по номеру, а без него — по отчёту автозагрузки', () => {
+    const ads = { byId: new Map([['1', ad('active')]]), byAd: new Map([['crave-x', '1']]) };
+    expect(findAd(ads, 'crave-x')?.id).toBe('1');
+    expect(findAd(ads, 'crave-y')).toBeNull();
+    expect(findAd(null, 'crave-x')).toBeUndefined();
+  });
+  it('Яндекс: снятая с сайта машина остаётся, ссылка ведёт на главную', () => {
+    const o = saleOffer({ ...car, status: 'draft' }, 'https://a.ru', (p) => p, false)!;
+    expect(o.available).toBe(true);
+    expect(o.url).toMatch(/^https:\/\/a\.ru\/\?/);
+    expect(yandexPlatform(true, 'нет цены')?.label).toBe('Яндекс: не уходит');
   });
 });

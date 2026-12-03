@@ -1,4 +1,4 @@
-import { MIN_EXPERIENCE_YEARS } from '@/lib/customers';
+import { lowestRules, yearsFrom } from '@/lib/customers';
 import Link from 'next/link';
 import { publicVehicles } from '@/lib/catalog';
 import { CarCard, CarPhoto } from '@/components/site/CarCard';
@@ -18,6 +18,7 @@ export default async function Home() {
   const hero = cars.find((c) => c.slug === 'mercedes-amg-gt63-s') ?? cars[0];
   const featured = cars.slice(0, 4);
   const minDeposit = Math.min(...cars.map((c) => c.tariff.deposit));
+  const rules = lowestRules(cars);
   const { from, to } = defaultDates();
 
   return (
@@ -33,7 +34,7 @@ export default async function Home() {
         </div>
         {hero ? (
           <figure className="hero-photo">
-            <CarPhoto title={hero.title} src={hero.photos[0]} rounded eager />
+            <Link href={`/avtopark/${hero.slug}`} aria-label={hero.title}><CarPhoto title={hero.title} src={hero.photos[0]} rounded eager /></Link>
             <figcaption className="row text-2" style={{ flexWrap: 'wrap', fontSize: 14 }}>
               <span>{hero.title} · {hero.powerHp} л.с. · {hero.accel} с до 100 км/ч</span>
               {hero.from ? <Link href={`/avtopark/${hero.slug}`}>от {rub(hero.from.dailyRate)} / сутки при аренде от {hero.from.minDays} суток</Link> : null}
@@ -44,8 +45,8 @@ export default async function Home() {
 
       <section className="wrap" aria-label="Краткие условия" style={{ paddingBottom: 64 }}>
         <div className="facts">
-          <div><b>от 20 лет</b><span className="muted small">возраст водителя</span></div>
-          <div><b>от {MIN_EXPERIENCE_YEARS} лет</b><span className="muted small">водительский стаж</span></div>
+          <div><b>от {yearsFrom(rules.minAge)}</b><span className="muted small">возраст водителя, зависит от автомобиля</span></div>
+          <div><b>от {yearsFrom(rules.minExperience)}</b><span className="muted small">водительский стаж, зависит от автомобиля</span></div>
           <div><b>250 км / сутки</b><span className="muted small">включено в стоимость</span></div>
           <div><b>от {rub(minDeposit)}</b><span className="muted small">залог, отдельно от стоимости</span></div>
         </div>

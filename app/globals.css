@@ -129,6 +129,7 @@ details > summary { cursor: pointer; }
 .car { overflow: hidden; display: flex; flex-direction: column; }
 .car-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .car-body h3 { font-size: 19px; font-weight: 600; }
+.car-body h3 a { color: inherit; }
 .price-dl { margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 14px; }
 .price-dl dt { color: var(--muted); }
 .price-dl dd { margin: 0; text-align: right; }
@@ -298,4 +299,5 @@ tr.row-dragging { opacity: .55; background: var(--surface-2, rgba(200, 169, 106,
 .tg-cal-key { display: inline-block; min-width: 10px; height: 10px; padding: 0; vertical-align: middle; }
 
 /* Пометка «Авито» у машин, отправленных в автозагрузку */
-.tag.avito-tag { margin-top: 4px; background: #00aaff1f; color: #3ab4ff; border-color: #00aaff55; }
+.tag.avito-tag { background: #00aaff1f; color: #3ab4ff; border-color: #00aaff55; }
+.tag.yandex-tag { background: #fc3f1d1f; color: #ff7a5f; border-color: #fc3f1d55; }

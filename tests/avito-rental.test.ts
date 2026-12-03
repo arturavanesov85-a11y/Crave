@@ -1,22 +1,29 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { PublicVehicle } from '@/lib/catalog';
-import { DEFAULT_TERMS, rentAdXml, rentProblems, rentTitle, type RentCar } from '@/lib/avito-rental';
+import { sitePhotos } from '@/lib/sales';
+import { avitoPhotos, DEFAULT_TERMS, rentAdXml, rentProblems, rentTitle, type RentCar } from '@/lib/avito-rental';
 
 const v = {
-  id: 'v1', slug: 'mustang', title: 'Ford Mustang', make: 'Ford', year: 2019, powerHp: 310, drive: 'задний', fuel: 'бензин', hourly: false, shortRate: 2500000,
+  id: 'v1', slug: 'mustang', title: 'Ford Mustang', make: 'Ford', year: 2019, powerHp: 310, drive: 'задний', fuel: 'бензин', hourly: false, shortRate: 2500000, minAge: 25, minExperience: 5,
   description: 'Купе & мощь', equipment: ['Камера'], photos: Array.from({ length: 12 }, (_, i) => `/m/${i}.webp`),
   tariff: { deposit: 5000000, includedKmPerDay: 250, overmileagePerKm: 5000, driverPerHour: 0, tiers: [{ minDays: 1, dailyRate: 2500000 }] },
 } as unknown as PublicVehicle;
-const c: RentCar = { on: true, make: 'Ford', model: 'Mustang', generation: 'VI рестайлинг (2017—2023)', modification: '2.3 AT (310 л.с.)', body: 'Купе', cls: 'Премиум', extra: ['Парктроник'], avitoId: '' };
+const c: RentCar = { on: true, make: 'Ford', model: 'Mustang', generation: 'VI рестайлинг (2017—2023)', modification: '2.3 AT (310 л.с.)', body: 'Купе', cls: 'Премиум', extra: ['Парктроник'], avitoId: '', text: '' };
 const t = { ...DEFAULT_TERMS, insurance: 'ОСАГО', depositPay: ['Наличные', 'Перевод'] };
 
 describe('Авито: прокат', () => {
-  it('название не длиннее 50 знаков, год отбрасывается первым', () => {
-    expect(rentTitle('Ford Mustang', 2019)).toBe('Аренда Ford Mustang, 2019');
-    const long = rentTitle('Mercedes-AMG GT63 S 4-door Coupe Edition', 2020);
-    expect(long.length).toBeLessThanOrEqual(50);
-    expect(long).not.toContain('2020');
+  it('название: марка и модель, не длиннее 50 знаков', () => {
+    expect(rentTitle('BMW', 'M5')).toBe('Аренда BMW M5');
+    expect(rentTitle('Zeekr', '009', true)).toBe('Аренда Zeekr 009 с водителем');
+    expect(rentTitle('Mercedes-Benz', 'Очень длинное название модели автомобиля', true)).toMatch(/^Аренда Mercedes-Benz .{1,20} с водителем$/);
+  });
+
+  it('фото с госномером: на сайте нет, на Авито есть даже при 12 фото', () => {
+    const own = { photos: JSON.stringify(v.photos), platePhoto: true };
+    expect(sitePhotos(own)).toEqual(v.photos.slice(0, 11));
+    expect(avitoPhotos(own)).toEqual([...v.photos.slice(0, 9), '/m/11.webp']);
+    expect(avitoPhotos({ ...own, platePhoto: false })).toEqual(v.photos.slice(0, 10));
   });
 
   it('без условий и модификации машина в файл не идёт', async () => {
@@ -29,12 +36,18 @@ describe('Авито: прокат', () => {
   // Каталог Авито хранится на сервере, не в репозитории.
   it.skipIf(!existsSync('storage/avito-catalog.json'))('объявление: кузов из каталога, залог, лимит пробега, 10 фото', async () => {
     expect(await rentProblems(v, c, t)).toEqual([]);
-    const xml = await rentAdXml(v, c, t, (p) => `https://x${p}`);
-    for (const s of ['<BodyType>Купе</BodyType>', '<Price>25000</Price>', '<PledgeAmount>50000</PledgeAmount>', '<DepositPaymentMethod><Option>Наличные</Option></DepositPaymentMethod>', '<IncludedMileage>250</IncludedMileage>', '<OverLimitMileageCost>50</OverLimitMileageCost>', 'Купе &amp; мощь']) expect(xml).toContain(s);
+    const xml = await rentAdXml(v, c, t, v.photos.slice(0, 10), (p) => `https://x${p}`);
+    for (const s of ['<BodyType>Купе</BodyType>', '<Price>25000</Price>', '<PledgeAmount>50000</PledgeAmount>', '<DepositPaymentMethod><Option>Наличные</Option></DepositPaymentMethod>', '<IncludedMileage>250</IncludedMileage>', '<Age>25</Age>', '<DrivingExperience>5</DrivingExperience>', '<OverLimitMileageCost>50</OverLimitMileageCost>', 'Купе &amp; мощь']) expect(xml).toContain(s);
     expect(xml.match(/<Image /g)).toHaveLength(10);
     expect(xml).not.toContain('стаж от');
     expect(xml).toContain('Способ внесения залога: наличные, перевод.');
-    expect(await rentAdXml(v, { ...c, body: 'Кабриолет' }, t, (p) => p)).toContain('<BodyType>Кабриолет</BodyType>');
+    expect(await rentAdXml(v, { ...c, body: 'Кабриолет' }, t, v.photos.slice(0, 10), (p) => p)).toContain('<BodyType>Кабриолет</BodyType>');
+    const own = await rentAdXml(v, { ...c, text: 'Первая строка\n\nВторая & третья' }, t, v.photos.slice(0, 10), (p) => p);
+    expect(own).toContain('<![CDATA[<p>Первая строка</p><br><p>Вторая &amp; третья</p>]]>');
+    const driver = { ...v, hourly: true, shortRate: 0, tariff: { ...v.tariff, driverPerHour: 400000, tiers: [] } } as PublicVehicle;
+    expect(await rentProblems(driver, c, t)).toEqual([]);
+    const dx = await rentAdXml(driver, c, t, v.photos.slice(0, 10), (p) => p);
+    for (const s of ['<Title>Аренда Ford Mustang с водителем</Title>', '<Price>4000</Price>', '<LimitMileage>Нет</LimitMileage>', 'Цена за 1 час с водителем']) expect(dx).toContain(s);
     expect((await rentProblems({ ...v, year: 2010 }, c, t)).join()).toContain('год 2010');
   });
 });

@@ -1,5 +1,4 @@
 // Поля карточки клиента — общие для «Добавить клиента» и «Редактировать».
-import { MIN_AGE_YEARS, MIN_EXPERIENCE_YEARS } from '@/lib/customers';
 import { toLocalInput } from '@/lib/dates';
 import { formatPhone } from '@/lib/orders';
 import { DIRECTION_LABEL, type Direction } from '@/lib/permissions';
@@ -28,7 +27,7 @@ export function CustomerFormFields({ customer: c, mine }: { customer?: Card; min
       </div>
       <label className="check"><input type="checkbox" name="isForeign" defaultChecked={c?.isForeign} />Иностранный гражданин (залог может быть увеличен)</label>
       <label className="field">Заметки<textarea className="input" name="notes" rows={3} defaultValue={c?.notes ?? ''} /></label>
-      <p className="muted small">Требования к арендатору: от {MIN_AGE_YEARS} лет, стаж от {MIN_EXPERIENCE_YEARS} лет.</p>
+      <p className="muted small">Требования к возрасту и стажу у каждой машины свои — они указаны в её карточке.</p>
     </>
   );
 }

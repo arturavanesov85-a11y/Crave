@@ -5,12 +5,14 @@
 import Link from 'next/link';
 import type { ActionState } from '@/components/crm/ActionForm';
 import { ActionForm } from '@/components/crm/ActionForm';
+import { PlatformTags, type Platform } from '@/components/crm/PlatformTags';
 import { useRowOrder } from '@/components/crm/useRowOrder';
 
 type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
 export type VehicleRow = {
   id: string; title: string; year: number; photo: string | null;
   published: boolean; siteNote: string | null; // почему не видна на сайте, хотя включена
+  platforms: Platform[];
   tariff: string;
   state: string; stateTone: 'ok' | 'warn' | ''; damages: number;
   current: { label: string; href: string | null; until: string; overdue: boolean } | null;
@@ -30,7 +32,7 @@ export function VehiclesTable({ rows, orderAction, publishAction, canWrite, show
       ) : null}
       <div className="table-box">
         <table className="table">
-          <thead><tr>{canWrite ? <th aria-label="Порядок" /> : null}<th>Фото</th><th>Автомобиль</th><th>На сайте</th><th>Состояние</th><th>Сейчас</th><th>Следующее</th><th className="num">Пробег</th><th>Документы и ТО</th>{showPlate ? <th>Госномер</th> : null}</tr></thead>
+          <thead><tr>{canWrite ? <th aria-label="Порядок" /> : null}<th>Фото</th><th>Автомобиль</th><th>Где размещена</th><th>Состояние</th><th>Сейчас</th><th>Следующее</th><th className="num">Пробег</th><th>Документы и ТО</th>{showPlate ? <th>Госномер</th> : null}</tr></thead>
           <tbody ref={body}>
             {list.map((v) => (
               <tr key={v.id} data-row={v.id} className={drag === v.id ? 'row-dragging' : undefined}>
@@ -41,9 +43,9 @@ export function VehiclesTable({ rows, orderAction, publishAction, canWrite, show
                 </td>
                 <td><Link href={`/crm/vehicles/${v.id}`} style={{ fontWeight: 600 }}>{v.title}</Link><div className="muted small">{v.year} · {v.tariff}</div></td>
                 <td>
-                  <span className={`tag ${v.published && !v.siteNote ? 'ok' : ''}`}>{v.published ? (v.siteNote ? 'Не видна' : 'Размещена') : 'Скрыта'}</span>
-                  {v.siteNote ? <div className="warn small">{v.siteNote}</div> : null}
-                  {canWrite ? <ActionForm action={publishAction} hidden={{ vehicleId: v.id, publish: v.published ? '0' : '1' }} submit={v.published ? 'Скрыть' : 'Разместить'} variant="quiet" /> : null}
+                  <PlatformTags list={v.platforms} />
+                  {v.siteNote ? <div className="warn small">на сайте не видна: {v.siteNote}</div> : null}
+                  {canWrite ? <ActionForm action={publishAction} hidden={{ vehicleId: v.id, publish: v.published ? '0' : '1' }} submit={v.published ? 'Скрыть с сайта' : 'Разместить на сайте'} variant="quiet" /> : null}
                 </td>
                 <td><span className={`tag ${v.stateTone}`}>{v.state}</span>{v.damages ? <div className="warn small">повреждений: {v.damages}</div> : null}</td>
                 <td className="small">{v.current ? <>{v.current.href ? <Link href={v.current.href}>{v.current.label}</Link> : v.current.label} · до {v.current.until}{v.current.overdue ? <div className="warn">просрочка</div> : null}</> : <span className="muted">свободен</span>}</td>

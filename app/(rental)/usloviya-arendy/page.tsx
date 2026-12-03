@@ -1,9 +1,11 @@
-import { MIN_EXPERIENCE_YEARS } from '@/lib/customers';
+import { publicVehicles } from '@/lib/catalog';
+import { lowestRules, yearsFrom } from '@/lib/customers';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Условия аренды', description: 'Требования к арендатору, залог, территория, документы.' };
 
 const ITEMS: [string, string][] = [
-  ['Требования к арендатору', `Возраст от 20 лет, водительский стаж от ${MIN_EXPERIENCE_YEARS} лет. Исключения возможны на дополнительных условиях.`],
   ['Документы', 'Паспорт и водительское удостоверение.'],
   ['Резерв даты', 'Для резерва автомобиля на определённую дату вносится залог. Сумма зависит от автомобиля и указана в его карточке.'],
   ['Возврат залога', 'Залог возвращается сразу при возврате автомобиля. 20 000 ₽ удерживаются на 21 день для проверки штрафов.'],
@@ -17,12 +19,17 @@ const ITEMS: [string, string][] = [
   ['Записывающие устройства', 'В автомобилях нет устройств аудио- и видеофиксации.'],
 ];
 
-export default function Terms() {
+export default async function Terms() {
+  const r = lowestRules(await publicVehicles());
+  const items: [string, string][] = [
+    ['Требования к водителю', `Зависят от автомобиля: возраст от ${yearsFrom(r.minAge)}, водительский стаж от ${yearsFrom(r.minExperience)}. Точные требования указаны на странице автомобиля. Исключения возможны на дополнительных условиях.`],
+    ...ITEMS,
+  ];
   return (
     <div className="wrap" style={{ maxWidth: 880, paddingTop: 32, paddingBottom: 72 }}>
       <h1 className="page-title" style={{ marginBottom: 24 }}>Условия аренды</h1>
       <dl style={{ margin: 0, borderTop: '1px solid var(--line)' }}>
-        {ITEMS.map(([t, d]) => (
+        {items.map(([t, d]) => (
           <div key={t} style={{ padding: '18px 0', borderBottom: '1px solid var(--line)', display: 'flex', flexWrap: 'wrap', gap: '6px 24px' }}>
             <dt style={{ flex: '1 1 220px', fontWeight: 600 }}>{t}</dt>
             <dd style={{ flex: '2 1 420px', margin: 0 }} className="text-2">{d}</dd>

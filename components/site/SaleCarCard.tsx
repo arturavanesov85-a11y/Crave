@@ -20,7 +20,7 @@ export function SaleCarCard({ c }: { c: Car }) {
           <span className="eyebrow">{BODY_LABEL[c.bodyType] ?? c.bodyType} · {c.year}</span>
           {c.status === 'reserved' ? <span className="tag">Забронирован</span> : <span className="tag ok">В наличии</span>}
         </div>
-        <h3>{c.title}</h3>
+        <h3><Link href={`/auto/${c.slug}`}>{c.title}</Link></h3>
         <span className="text-2" style={{ fontSize: 14 }}>
           {c.mileageKm.toLocaleString('ru-RU')} км{c.powerHp ? ` · ${c.powerHp} л.с.` : ''}{c.engine ? ` · ${c.engine}` : ''}
         </span>

@@ -11,7 +11,10 @@ import { PhotoSorter } from '@/components/crm/PhotoSorter';
 import { PhotoInput } from '@/components/crm/PhotoInput';
 import { saleCarAvitoAction, saleCarDeleteAction, saleCarPhotoAction } from '../../../sales-actions';
 import { adFromCar, avitoExtra, avitoProblems } from '@/lib/avito';
-import { AvitoSection } from '../AvitoSection';
+import { AvitoSection } from '@/components/crm/AvitoSection';
+import { YandexSection } from '@/components/crm/YandexSection';
+import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
+import { saleYandexProblem } from '@/lib/yandex';
 import { SaleCarForm } from '../SaleCarForm';
 import { DealSection } from '../DealSection';
 import { KpForm } from '../KpForm';
@@ -26,7 +29,10 @@ export default async function EditSaleCar({ params }: { params: Promise<{ id: st
   const onSite = ['published', 'reserved'].includes(car.status);
   const siteBase = DIRECTION_URLS.sales.replace(/\/$/, '');
   const problems = await avitoProblems(car, adFromCar(car));
-  if (!onSite) problems.unshift('машина не опубликована на сайте');
+  const live = car.avitoStatus === 'live', sold = car.status === 'sold';
+  const avitoId = avitoExtra(car).avitoId ?? '';
+  const tag = avitoPlatform({ sent: live, sold, problems, ad: findAd(await avitoAds('sales'), `crave-${car.id}`, avitoId), avitoId });
+  if (!onSite && !live) problems.unshift('машина не опубликована на сайте');
 
   return (
     <div className="stack" style={{ maxWidth: 860 }}>
@@ -61,7 +67,8 @@ export default async function EditSaleCar({ params }: { params: Promise<{ id: st
 
       <SaleCarForm car={car} />
 
-      <AvitoSection avitoId={avitoExtra(car).avitoId ?? ''} carId={car.id} status={car.avitoStatus} problems={problems} since={car.avitoSince ? fmtDateTime(car.avitoSince) : null} action={saleCarAvitoAction} />
+      <AvitoSection carId={car.id} live={live} sold={sold} onSite={onSite} problems={problems} since={car.avitoSince ? fmtDateTime(car.avitoSince) : null} avitoId={avitoId} tag={tag} about="Объявление берётся из этой карточки: модификация по каталогу Авито, цена, описание и фото. Характеристики на Авито — из каталога; тюнинг пишите в описании." action={saleCarAvitoAction} />
+      {sold ? null : <YandexSection kind="sale" id={car.id} on={car.yandex} problem={saleYandexProblem(car)} onSite={onSite} />}
 
       <section className="card pad stack" style={{ gap: 8 }}>
         <h2>Удаление</h2>

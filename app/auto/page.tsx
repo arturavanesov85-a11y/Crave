@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { LeadForm } from '@/components/site/LeadForm';
 import { BrandGrid } from '@/components/site/BrandGrid';
 import { CarPhoto } from '@/components/site/CarCard';
@@ -29,7 +30,7 @@ export default async function AutoHome({ searchParams }: { searchParams: Promise
         </div>
         {hero ? (
           <figure className="hero-photo">
-            <CarPhoto title={hero.title} src={hero.photos[0]} rounded eager />
+            <Link href={`/auto/${hero.slug}`} aria-label={hero.title}><CarPhoto title={hero.title} src={hero.photos[0]} rounded eager /></Link>
             <figcaption className="text-2" style={{ fontSize: 14 }}>{hero.title} · {hero.year}</figcaption>
           </figure>
         ) : null}

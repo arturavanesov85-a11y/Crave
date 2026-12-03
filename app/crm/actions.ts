@@ -467,6 +467,24 @@ export async function vehicleCardAction(_: ActionState, fd: FormData): Promise<A
   });
 }
 
+/** Требования к водителю — свои у каждой машины: сайт, Яндекс, Авито и проверка клиента в заказе. */
+export async function vehicleRulesAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const user = await guard('fleet.write');
+    const id = str(fd, 'vehicleId');
+    const int = (k: string, label: string, min: number, max: number) => {
+      const n = Number(str(fd, k));
+      if (!str(fd, k) || !Number.isInteger(n) || n < min || n > max) throw new Error(`«${label}» — целое число от ${min} до ${max}`);
+      return n;
+    };
+    const data = { minAge: int('minAge', 'Возраст', 18, 99), minExperience: int('minExperience', 'Стаж', 0, 50) };
+    await db.vehicle.update({ where: { id }, data });
+    await audit(db, user.id, 'vehicle.rules', 'vehicle', id, data);
+    revalidatePath('/', 'layout');
+    return 'Сохранено';
+  });
+}
+
 /** Порядок машин проката на сайте — перетаскиванием в списке «Автомобили». */
 export async function vehicleOrderAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
@@ -488,7 +506,7 @@ export async function vehiclePublishAction(_: ActionState, fd: FormData): Promis
     const publish = str(fd, 'publish') === '1';
     const v = await db.vehicle.update({ where: { id: str(fd, 'vehicleId') }, data: { isPublished: publish } });
     await audit(db, user.id, publish ? 'vehicle.publish' : 'vehicle.unpublish', 'vehicle', v.id);
-    return publish ? `${v.title}: размещена на сайте` : `${v.title}: скрыта с сайта`;
+    return publish ? `${v.title}: размещена на сайте` : `${v.title}: скрыта с сайта. Авито и Яндекс снимаются отдельно, в карточке машины`;
   }, ['/crm', '/']);
 }
 
@@ -519,6 +537,13 @@ export async function vehiclePhotoAction(_: ActionState, fd: FormData): Promise<
       if (!Array.isArray(order) || order.length !== photos.length || !photos.every((p) => order.includes(p))) throw new Error('Фото изменились — обновите страницу');
       await db.vehicle.update({ where: { id: v.id }, data: { photos: JSON.stringify(order) } });
       return 'Порядок сохранён';
+    }
+    if (str(fd, 'op') === 'platePhoto') {
+      const on = str(fd, 'on') === '1';
+      if (on && photos.length < 2) throw new Error('Нужно хотя бы два фото: последнее уйдёт только на Авито');
+      await db.vehicle.update({ where: { id: v.id }, data: { platePhoto: on } });
+      await audit(db, user.id, 'vehicle.photos.plate', 'vehicle', v.id, { on });
+      return on ? 'Последнее фото — только для Авито, на сайте скрыто' : 'Последнее фото снова показывается на сайте';
     }
     const url = str(fd, 'photo');
     const i = photos.indexOf(url);

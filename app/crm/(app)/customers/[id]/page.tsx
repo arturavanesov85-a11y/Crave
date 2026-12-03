@@ -7,7 +7,7 @@ import { CustomerFormFields } from '@/components/crm/CustomerFormFields';
 import { CustomerDocs } from '@/components/crm/CustomerDocs';
 import { db } from '@/lib/db';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
-import { eligibility, experienceText, MIN_AGE_YEARS, MIN_EXPERIENCE_YEARS } from '@/lib/customers';
+import { eligibility, experienceText, lowestRules } from '@/lib/customers';
 import { ActionDialog, ActionForm } from '@/components/crm/ActionForm';
 import { customerUpdateAction } from '../../../actions';
 
@@ -30,7 +30,9 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   if (!c.directions.some((d) => dirs.includes(d.direction as never))) redirect('/crm/no-access');
   const showRental = dirs.includes('rental') && can(user, 'rental.read');
   const leads = c.leads.filter((l) => dirs.includes(l.direction as never));
-  const el = eligibility(c);
+  // Машина ещё не выбрана — сверяем с самыми мягкими требованиями автопарка; в заказе проверяются требования машины.
+  const rules = lowestRules(await db.vehicle.findMany({ where: { isPublished: true }, select: { minAge: true, minExperience: true } }));
+  const el = eligibility(c, rules);
   const known = !!(await searchParams).known;
 
   return (
@@ -54,8 +56,8 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           <div><span className="k">Телефон</span>{c.phone ? <a href={`tel:+${c.phone}`}>{formatPhone(c.phone)}</a> : <span className="muted">не передан</span>}</div>
           <div><span className="k">Откуда пришёл</span><span><ChannelTag channel={c.channel ?? 'site'} />{c.avitoProfile ? <> · <a href={c.avitoProfile} target="_blank" rel="noreferrer">профиль на Авито</a></> : null}</span></div>
           <div><span className="k">E-mail</span><span>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : '—'}</span></div>
-          <div><span className="k">Возраст</span><span className={el.age != null && el.age < MIN_AGE_YEARS ? 'warn' : ''}>{el.age != null ? `${el.age} лет · ${fmtDate(c.birthDate)}` : '—'}</span></div>
-          <div><span className="k">Водительский стаж</span><span className={el.exp != null && el.exp < MIN_EXPERIENCE_YEARS ? 'warn' : ''}>{experienceText(el.exp)}{c.drivingSince ? ` · с ${fmtDate(c.drivingSince)}` : ''}</span></div>
+          <div><span className="k">Возраст</span><span className={el.age != null && el.age < rules.minAge ? 'warn' : ''}>{el.age != null ? `${el.age} лет · ${fmtDate(c.birthDate)}` : '—'}</span></div>
+          <div><span className="k">Водительский стаж</span><span className={el.exp != null && el.exp < rules.minExperience ? 'warn' : ''}>{experienceText(el.exp)}{c.drivingSince ? ` · с ${fmtDate(c.drivingSince)}` : ''}</span></div>
           <div><span className="k">Направления</span><span>{c.directions.map((d) => DIRECTION_LABEL[d.direction as keyof typeof DIRECTION_LABEL]).join(', ')}</span></div>
           <div><span className="k">Telegram-бот</span><span>{c.telegramChatId ? 'подключён — получает подтверждения и акты' : 'не подключён'}</span></div>
           <div><span className="k">В базе с</span><span>{fmtDate(c.createdAt)}{c.updatedAt ? ` · изменено ${fmtDate(c.updatedAt)}` : ''}</span></div>

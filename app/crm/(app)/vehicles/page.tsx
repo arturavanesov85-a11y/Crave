@@ -1,5 +1,9 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
+import type { Platform } from '@/components/crm/PlatformTags';
+import { rentalAvito } from '@/lib/avito-rental';
+import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
+import { yandexPlatform } from '@/lib/yandex';
 import { db, json } from '@/lib/db';
 import { fmtDateTime } from '@/lib/dates';
 import { isActive, isOverdue } from '@/lib/booking';
@@ -25,6 +29,10 @@ export default async function Vehicles() {
     },
   });
 
+  const avito = new Map((await rentalAvito()).cars.map((c) => [c.v.id, c]));
+  const ads = await avitoAds('rental');
+  const site = DIRECTION_URLS.rental.replace(/\/$/, '');
+
   const rows: VehicleRow[] = vehicles.map((v) => {
     const occ = v.occupancies.filter((o) => isActive(o, now));
     const current = occ.find((o) => o.startsAt <= now && o.endsAt > now) ?? occ.find((o) => isOverdue(o, now));
@@ -36,6 +44,12 @@ export default async function Vehicles() {
     const tariff = !t ? 'тариф не задан' : t.driverOnly ? `с водителем ${t.driverPerHour ? rub(t.driverPerHour) : '—'}/ч, от ${DRIVER_MIN_HOURS} ч` : `от ${rub(minRate)}/сут`;
     // Галочка «на сайте» стоит, но машину всё равно не видно — объясняем почему.
     const siteNote = v.isPublished && !t ? 'нет тарифа' : null;
+    const platforms: Platform[] = [];
+    if (v.isPublished && t) platforms.push({ name: 'Сайт', title: 'Открыть на сайте проката', href: `${site}/avtopark/${v.slug}` });
+    const a = avito.get(v.id);
+    const avitoTag = a ? avitoPlatform({ sent: a.set.on, problems: a.problems, ad: findAd(ads, `rent-${v.id}`, a.set.avitoId), avitoId: a.set.avitoId }) : null;
+    const yandex = yandexPlatform(v.yandex, !t ? 'нет тарифа' : !(t.driverOnly ? t.driverPerHour : minRate) ? 'нет цены' : null);
+    platforms.push(...[avitoTag, yandex].filter((p) => p !== null));
     return {
       id: v.id,
       title: v.title,
@@ -43,6 +57,7 @@ export default async function Vehicles() {
       photo: json<string[]>(v.photos, [])[0] ?? null,
       published: v.isPublished,
       siteNote,
+      platforms,
       tariff,
       state: current?.kind === 'rental' ? 'В аренде' : COND_LABEL[v.condition],
       stateTone: v.condition === 'ready' ? 'ok' : v.condition === 'unavailable' ? 'warn' : '',

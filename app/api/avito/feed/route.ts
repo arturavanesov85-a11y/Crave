@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const key = process.env.AVITO_FEED_KEY;
   if (key && new URL(req.url).searchParams.get('key') !== key) return new Response('Нет доступа', { status: 403 });
   const base = DIRECTION_URLS.sales.startsWith('http') ? DIRECTION_URLS.sales.replace(/\/$/, '') : new URL(req.url).origin;
-  const cars = await db.saleCar.findMany({ where: { avitoStatus: 'live', status: { in: ['published', 'reserved'] } }, orderBy: { sortOrder: 'asc' } });
+  const cars = await db.saleCar.findMany({ where: { avitoStatus: 'live', status: { not: 'sold' } }, orderBy: { sortOrder: 'asc' } });
   const ads: string[] = [];
   for (const c of cars) {
     const ad = adFromCar(c);

@@ -70,6 +70,13 @@ export async function publicSaleCar(slug: string) {
   return c && ['published', 'reserved'].includes(c.status) && c.supply === 'stock' ? toPublic(c) : null;
 }
 
+/** Машины для прайс-листа Яндекса: в наличии, видны на сайте или отправлены в Яндекс отдельно. Проданные не идут никогда. */
+export async function yandexSaleCars() {
+  const site = ['published', 'reserved'];
+  const rows = await db.saleCar.findMany({ where: { status: { not: 'sold' }, supply: 'stock', OR: [{ status: { in: site } }, { yandex: true }] }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }] });
+  return rows.map((c) => ({ car: toPublic(c), on: c.yandex, site: site.includes(c.status) }));
+}
+
 /** Фото для сайта, приложения и КП: если последнее фото — с госномером (только для Авито), его не показываем. */
 export function sitePhotos(c: { photos: string | null; platePhoto?: boolean }): string[] {
   const all = json<string[]>(c.photos, []);

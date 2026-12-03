@@ -38,7 +38,7 @@ export default async function AvitoPage() {
 }
 
 async function Salon({ url }: { url: string }) {
-  const cars = await db.saleCar.findMany({ where: { status: { in: ['published', 'reserved'] } }, orderBy: { sortOrder: 'asc' } });
+  const cars = await db.saleCar.findMany({ where: { OR: [{ status: { in: ['published', 'reserved'] } }, { status: { not: 'sold' }, avitoStatus: 'live' }] }, orderBy: { sortOrder: 'asc' } });
   // Те же правила, что в самом файле (/api/avito/feed).
   const rows = await Promise.all(cars.map(async (c) => ({ c, live: c.avitoStatus === 'live', problems: c.avitoStatus === 'live' ? await avitoProblems(c, adFromCar(c)) : [] })));
   return (
@@ -67,17 +67,17 @@ async function Salon({ url }: { url: string }) {
 }
 
 async function Rental({ url }: { url: string }) {
-  const { terms: t, cars } = await rentalAvito();
+  const { terms: t, cars: all } = await rentalAvito();
+  const cars = all.filter((c) => c.v.published || c.set.on);
   return (
     <section className="card pad stack" style={{ gap: 14 }}>
       <div className="toolbar">
         <h2>Прокат</h2>
         <div className="grow" />
-        <ActionDialog label="Общие условия" title="Условия аренды для Авито" action={rentTermsAction} submit="Сохранить" variant={t.insurance ? 'quiet' : 'primary'} keepValues description="Одинаковы для всех машин проката. Цена, залог, лимит пробега и доплата за километр берутся из тарифа машины.">
+        <ActionDialog label="Общие условия" title="Условия аренды для Авито" action={rentTermsAction} submit="Сохранить" variant={t.insurance ? 'quiet' : 'primary'} keepValues description="Одинаковы для всех машин проката. Цена, залог, лимит пробега и доплата за километр берутся из тарифа машины, возраст и стаж водителя — из её карточки.">
           <div className="grid-2 stack-sm">
             <label className="field">Страховка<select className="input" name="insurance" defaultValue={t.insurance} required><option value="">Выберите</option>{INSURANCE.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="field">Залог возвращается через, дней<input className="input" name="depositDays" type="number" min={0} max={60} defaultValue={t.depositDays} required /></label>
-            <label className="field">Минимальный стаж, лет (целое)<input className="input" name="experience" type="number" min={0} max={30} defaultValue={t.experience} required /></label>
             <label className="field">Минимум суток<input className="input" name="minDays" type="number" min={1} max={31} defaultValue={t.minDays} required /></label>
             <label className="field">Выдача с<select className="input" name="from" defaultValue={t.from}>{HALF_HOURS.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="field">Выдача до<select className="input" name="to" defaultValue={t.to}>{[...HALF_HOURS.slice(1), '23:59'].map((x) => <option key={x}>{x}</option>)}</select></label>
@@ -101,7 +101,7 @@ async function Rental({ url }: { url: string }) {
               <tr key={v.id}>
                 <td><Link href={`/crm/vehicles/${v.id}`} style={{ fontWeight: 600 }}>{v.title}, {v.year}</Link></td>
                 <td className="small text-2">{set.modification ? `${set.make} ${set.model}, ${set.modification}${set.body ? `, ${set.body.toLowerCase()}` : ''}` : '—'}</td>
-                <td className="small"><InFile on={set.on} off={set.modification ? 'выгрузка выключена' : 'не настроена'} problems={problems.filter((p) => (set.on || set.modification ? !p.startsWith('в общих условиях') : p.startsWith('сдаётся')))} blocked={!!problems.length} /></td>
+                <td className="small"><InFile on={set.on} off={set.modification ? 'не отправлена на Авито' : 'не настроена'} problems={set.modification ? problems.filter((p) => !p.startsWith('в общих условиях')) : []} blocked={!!problems.length} /></td>
                 <td><RentCarDialog id={v.id} title={v.title} year={v.year} set={set} classes={CAR_CLASS} extras={EXTRA} /></td>
               </tr>
             ))}
@@ -109,7 +109,7 @@ async function Rental({ url }: { url: string }) {
         </table>
         {!cars.length ? <p className="muted pad">Нет машин проката, размещённых на сайте.</p> : null}
       </div>
-      <p className="muted small">Описание в объявлении: условия аренды, затем описание и комплектация из карточки машины. Фото — первые 10. Если выключить машину, Авито снимет объявление при следующей загрузке.</p>
+      <p className="muted small">Описание в объявлении — из поля «Описание для Авито» в «Настроить», а если оно пустое: условия аренды, описание и комплектация из карточки машины. Фото — первые 10. Отправить машину на Авито или снять её можно в карточке автомобиля.</p>
     </section>
   );
 }

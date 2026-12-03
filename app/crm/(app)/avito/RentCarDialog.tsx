@@ -1,6 +1,6 @@
 'use client';
 
-// «Настроить»: соответствие машины проката каталогу Авито и отметка «Выгружать».
+// «Настроить»: соответствие машины проката каталогу Авито и описание. Отправка — кнопкой в карточке машины.
 import { useEffect, useRef, useState } from 'react';
 import { rentCarAction } from '@/app/crm/avito-rental-actions';
 import { ActionForm } from '@/components/crm/ActionForm';
@@ -70,7 +70,6 @@ function Fields({ id, year, set, classes, extras, onDone }: Props & { onDone: ()
   );
   return (
     <ActionForm action={rentCarAction} submit="Сохранить" hidden={{ vehicleId: id }} className="stack" style={{ gap: 12 }} keepValues onDone={onDone}>
-      <label className="check"><input type="checkbox" name="on" defaultChecked={set.on || !set.modification} />Выгружать на Авито</label>
       {err ? <p className="error-text">{err}</p> : null}
       <div className="grid-2 stack-sm">
         {select('Марка по каталогу Авито', 'make', make, (v) => { setMake(v); setModel(''); setGen(''); setMod(''); }, same(makes), true)}
@@ -78,8 +77,8 @@ function Fields({ id, year, set, classes, extras, onDone }: Props & { onDone: ()
         {select('Поколение', 'generation', gen, (v) => { setGen(v); setMod(''); }, same(gens), !!model)}
         {select('Модификация', 'modification', mod, setMod, modOpts, !!gen)}
         <label className="field">Класс<select className="input" name="cls" defaultValue={set.cls}>{classes.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label className="field">№ объявления на Авито, если уже есть<input className="input" name="avitoId" inputMode="numeric" defaultValue={set.avitoId} placeholder="необязательно" /></label>
       </div>
+      <label className="field">Описание для Авито<textarea className="input" name="text" rows={7} maxLength={6000} defaultValue={set.text} placeholder="пусто — условия аренды, описание и комплектация из карточки машины" /></label>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="muted small" style={{ padding: 0 }}>Есть в машине</legend>
         <div className="grid-2">{extras.map((x) => <label key={x} className="check"><input type="checkbox" name="extra" value={x} defaultChecked={set.extra.includes(x)} />{x}</label>)}</div>

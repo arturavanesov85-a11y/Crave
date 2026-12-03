@@ -59,7 +59,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const pendingPrice = priceReqs.find((r) => r.status === 'pending');
   const name = (uid: string | null) => (uid ? users.get(uid)?.fullName ?? '—' : '—');
   const terms = json<Terms>(o.termsSnapshot, null as never);
-  const el = eligibility(o.customer);
+  const el = eligibility(o.customer, o.vehicle);
   const q = json<QuoteOk>(o.quoteSnapshot, null as never);
   const m = summarize(o.ledger);
   const hold = holds.get(o.id);

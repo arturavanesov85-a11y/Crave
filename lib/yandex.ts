@@ -1,15 +1,24 @@
 // Яндекс Бизнес: прайс-лист карточки компании (Карты и Поиск) в формате YML.
 // Аренда и продажа — две категории одного файла. Берутся только данные, которые уже открыты на сайтах.
 // Правила Яндекса: точная цена (без «от»), в текстах нет телефонов и ссылок, одно фото.
+import type { Platform } from '@/components/crm/PlatformTags';
 import type { PublicVehicle } from './catalog';
 import { rub } from './money';
 import { DRIVER_MIN_HOURS, tierLabel } from './pricing';
 import type { publicSaleCars } from './sales';
-import { MIN_AGE_YEARS, MIN_EXPERIENCE_YEARS } from './customers';
+import { rulesText } from './customers';
 import { BODY_LABEL } from './site';
 
 type SaleCar = Awaited<ReturnType<typeof publicSaleCars>>[number];
 export type YandexOffer = { id: string; category: 1 | 2; available: boolean; name: string; vendor: string; price: number; url: string; picture: string | null; short: string; description: string; /** единица цены — есть только в Excel-шаблоне Яндекса */ unit: 'день' | 'час' | null };
+
+/** Почему машина салона не попадёт в прайс-лист. */
+export const saleYandexProblem = (c: { price: number | null; supply: string }) => (c.supply !== 'stock' ? 'Яндексу отдаём только машины в наличии' : !c.price ? 'нет цены' : null);
+
+export function yandexPlatform(on: boolean, problem: string | null): Platform | null {
+  if (!on) return null;
+  return problem ? { name: 'Яндекс', label: 'Яндекс: не уходит', title: problem, bad: true } : { name: 'Яндекс', title: 'В прайс-листе для Яндекс Бизнеса' };
+}
 
 export const CATEGORIES = { 1: 'Аренда автомобилей', 2: 'Продажа автомобилей' } as const;
 const UTM = 'utm_source=yandex_maps&utm_medium=card';
@@ -47,25 +56,29 @@ export function rentalTerms(v: PublicVehicle) {
     v.hourly ? '' : `Включено ${v.tariff.includedKmPerDay} км в сутки.`,
     v.tariff.deposit ? `Залог от ${rub(v.tariff.deposit)}, возвращается после аренды.` : '',
     `${v.year} год, ${v.powerHp} л.с., привод ${v.drive}, ${v.fuel}.`,
-    `Возраст от ${MIN_AGE_YEARS} лет, стаж от ${MIN_EXPERIENCE_YEARS} лет.`,
+    rulesText(v),
   ];
 }
 
+/** Сутки, а если машина сдаётся только с водителем — час. */
+export const rentPrice = (v: PublicVehicle) => (v.hourly ? v.tariff.driverPerHour : v.shortRate) ?? 0;
+
 export function rentalOffer(v: PublicVehicle, base: string, photoUrl: (p: string) => string): YandexOffer | null {
-  const price = v.hourly ? v.tariff.driverPerHour : v.shortRate;
+  const price = rentPrice(v);
   if (!price) return null;
   const lines = rentalTerms(v);
   return {
     id: `rent${v.id}`, category: 1, unit: v.hourly ? 'час' : 'день', available: true, vendor: v.make, price: price / 100,
     name: cut(`Аренда ${noRepeat(v.title)}, ${v.year}, ${v.hourly ? 'с водителем, 1 час' : '1 сутки'}`, 250),
-    url: `${base}/avtopark/${v.slug}?${UTM}&utm_campaign=rental`,
+    // У скрытой с сайта машины своей страницы нет.
+    url: `${base}/avtopark${v.published ? `/${v.slug}` : ''}?${UTM}&utm_campaign=rental`,
     picture: v.photos[0] ? photoUrl(v.photos[0]) : null,
     short: cut(`${lines[0]} ${v.powerHp} л.с., ${v.year} год.`, 250),
     description: rentalText(lines, v.description, v.equipment),
   };
 }
 
-export function saleOffer(c: SaleCar, base: string, photoUrl: (p: string) => string): YandexOffer | null {
+export function saleOffer(c: SaleCar, base: string, photoUrl: (p: string) => string, onSite = true): YandexOffer | null {
   if (!c.price) return null; // «цена по запросу» Яндекс не публикует
   const specs = [
     `${c.year} год`, c.mileageKm ? `пробег ${c.mileageKm.toLocaleString('ru-RU')} км` : 'без пробега', BODY_LABEL[c.bodyType]?.toLowerCase(),
@@ -75,9 +88,9 @@ export function saleOffer(c: SaleCar, base: string, photoUrl: (p: string) => str
   const start = c.equipment.findIndex((l) => /^информация об автомобиле/i.test(l.trim()));
   const text = [...(c.description ?? '').split('\n'), ...c.equipment.slice(start + 1)].map((l) => l.trim()).filter((l) => l && allowed(l));
   return {
-    id: `sale${c.id}`, category: 2, unit: null, available: c.status === 'published', vendor: c.make, price: Math.round(c.price / 100),
+    id: `sale${c.id}`, category: 2, unit: null, available: c.status !== 'reserved', vendor: c.make, price: Math.round(c.price / 100),
     name: cut(`${noRepeat(c.title)}, ${c.year}`, 250),
-    url: `${base}/${c.slug}?${UTM}&utm_campaign=sale`,
+    url: `${base}/${onSite ? c.slug : ''}?${UTM}&utm_campaign=sale`,
     picture: c.photos[0] ? photoUrl(c.photos[0]) : null,
     short: cut(`В наличии. ${specs}.${c.priceVat ? ' Цена с НДС.' : ''}`, 250),
     description: cut([`${specs}.`, c.priceVat ? 'Цена указана с НДС.' : '', ...text].filter(Boolean).join('\n'), 3000),

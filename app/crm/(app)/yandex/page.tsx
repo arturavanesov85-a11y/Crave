@@ -20,12 +20,12 @@ export default async function YandexPage() {
   const base = DIRECTION_URLS.rental.startsWith('http') ? DIRECTION_URLS.rental.replace(/\/$/, '') : origin;
   const offers = await yandexOffers(origin, only);
   const rows = offers.map((o) => ({
-    id: o.id, category: o.category, name: o.name, available: o.available,
+    id: o.id, category: o.category, name: o.name, available: o.available, on: o.on,
     price: `${o.price.toLocaleString('ru-RU')} ₽${o.unit ? ` / ${o.unit}` : ''}`,
     note: !o.picture ? 'нет фото' : o.description.length < 150 ? 'нет описания в CRM' : null,
   }));
   // Порядок — как в окне «Редактирование ценовой категории». Коробка есть только в каталоге Авито.
-  const cars = only === 'sale' ? [] : await Promise.all((await rentalAvito()).cars.map(async ({ v, set }) => {
+  const cars = only === 'sale' ? [] : await Promise.all((await rentalAvito()).cars.filter((c) => c.v.published).map(async ({ v, set }) => {
     const mod = set.modification ? await rentModification(set) : null;
     const facts: [string, string | null][] = [
       ['Коробка', mod?.transmission ?? null], ['Привод', v.drive], ['Мощность', `${v.powerHp} л.с.`], ['Мест', v.seats ? String(v.seats) : null],
@@ -41,11 +41,11 @@ export default async function YandexPage() {
         <p className="text-2 small">Отметьте машины и скачайте файл. В кабинете Яндекса: «Товары и услуги» → источник «Вручную, из файла» → «Загрузить XLS/YML» → «XLS».</p>
         <p className="warn small">Новый файл заменяет прежний прайс-лист карточки целиком: машины, которых в нём нет, из карточки пропадут.</p>
         {rows.length ? <YandexPicker rows={rows} /> : <p className="muted">Нет размещённых машин с ценой.</p>}
-        <p className="muted small">В списке — машины, размещённые на сайте. Машины салона без цены Яндекс не публикует.</p>
+        <p className="muted small">Сразу отмечены машины, у которых в карточке нажато «Отправить в Яндекс». Остальные можно отметить здесь — на один файл. Машины салона без цены Яндекс не публикует.</p>
       </section>
       <section className="card pad stack" style={{ gap: 14 }}>
         <h2>Ссылки для автоматической загрузки</h2>
-        <p className="text-2 small">Для источника «YML-фид»: Яндекс сам берёт данные из CRM. Правки, сделанные в кабинете Яндекса, при этом могут затираться.</p>
+        <p className="text-2 small">Для источника «YML-фид»: Яндекс сам берёт данные из CRM. В файле по ссылке — машины, у которых в карточке нажато «Отправить в Яндекс». Правки, сделанные в кабинете Яндекса, при этом могут затираться.</p>
         {only !== 'sale' ? <CopyLink label="Прокат" url={`${base}/api/yandex/feed?only=rental`} /> : null}
         {only !== 'rental' ? <CopyLink label="Салон" url={`${base}/api/yandex/feed?only=sale`} /> : null}
         {only === 'all' ? <CopyLink label="Все машины" url={`${base}/api/yandex/feed`} /> : null}

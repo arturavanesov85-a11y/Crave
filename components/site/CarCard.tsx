@@ -27,13 +27,13 @@ export function CarCard({ v, calc, query }: { v: PublicVehicle; calc?: Calc; que
   const href = `/avtopark/${v.slug}${query ? `?${query}` : ''}`;
   return (
     <article className="card car">
-      <CarPhoto title={v.title} src={v.photos[0]} />
+      <Link href={href} aria-label={v.title}><CarPhoto title={v.title} src={v.photos[0]} /></Link>
       <div className="car-body">
         <div className="row" style={{ alignItems: 'center' }}>
           <span className="eyebrow">{BODY_LABEL[v.bodyType] ?? v.bodyType}</span>
           {calc ? <span className={`tag ${calc.available ? 'ok' : ''}`}>{calc.available ? 'Свободен' : 'Занят в эти даты'}</span> : null}
         </div>
-        <h3>{v.title}</h3>
+        <h3><Link href={href}>{v.title}</Link></h3>
         <span className="text-2" style={{ fontSize: 14 }}>
           {v.powerHp} л.с. · {v.accel} с до 100 км/ч · {v.year}
         </span>

@@ -2,10 +2,9 @@
 // Поля и значения — из справочника Авито (API autoload/v1/user-docs, узел avto_dlja_lichnogo_ispolzovanija).
 // Марка и модификация берутся из каталога Авито: названия машин на сайте проката свои («RAM TRX», «GT63 S 4-door»).
 import { AVITO_DEFAULT_ADDRESS, avitoCatalog, avitoExtra } from './avito';
-import { publicVehicles, type PublicVehicle } from './catalog';
-import { MIN_AGE_YEARS, MIN_EXPERIENCE_YEARS } from './customers';
+import { allVehicles, type PublicVehicle } from './catalog';
 import { db, json } from './db';
-import { isHead, rentalTerms, rentalText } from './yandex';
+import { isHead, rentalTerms, rentalText, rentPrice } from './yandex';
 
 export const INSURANCE = ['Нет страховки', 'ОСАГО', 'КАСКО', 'ОСАГО и КАСКО'];
 /** Авито знает только первые два способа; «Перевод» попадает в текст объявления. */
@@ -17,10 +16,10 @@ export const EXTRA = ['Кондиционер', 'Аудиосистема', 'Cи
 export const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
 /** Общие условия — одинаковы для всех машин проката. */
-export type RentTerms = { insurance: string; depositPay: string[]; depositDays: number; experience: number; minDays: number; from: string; to: string; address: string; phone: string };
-export const DEFAULT_TERMS: RentTerms = { insurance: 'ОСАГО и КАСКО', depositPay: DEPOSIT_PAY, depositDays: 21, experience: MIN_EXPERIENCE_YEARS, minDays: 1, from: '00:00', to: '23:59', address: AVITO_DEFAULT_ADDRESS, phone: '' };
+export type RentTerms = { insurance: string; depositPay: string[]; depositDays: number; minDays: number; from: string; to: string; address: string; phone: string };
+export const DEFAULT_TERMS: RentTerms = { insurance: 'ОСАГО и КАСКО', depositPay: DEPOSIT_PAY, depositDays: 21, minDays: 1, from: '00:00', to: '23:59', address: AVITO_DEFAULT_ADDRESS, phone: '' };
 /** Настройки одной машины: выгружать ли и чему она соответствует в каталоге Авито. */
-export type RentCar = { on: boolean; make: string; model: string; generation: string; modification: string; body: string; cls: string; extra: string[]; avitoId: string };
+export type RentCar = { on: boolean; /** когда нажали «Отправить на Авито» */ since?: string; make: string; model: string; generation: string; modification: string; body: string; cls: string; extra: string[]; avitoId: string; /** Своё описание для Авито; пусто — собирается из тарифа и карточки. */ text: string };
 
 export const TERMS_KEY = 'avitoRental.terms';
 export const carKey = (id: string) => `avitoRental.car.${id}`;
@@ -31,24 +30,31 @@ export async function rentModification(c: Pick<RentCar, 'make' | 'model' | 'gene
   return r ? { body: r[6], doors: r[7], fuel: r[8], drive: r[9], transmission: r[10], from: r[4], to: r[5] } : null;
 }
 
+/** Все машины с тарифом, в том числе скрытые с сайта: на Авито машина остаётся, пока её не снимут кнопкой. */
 export async function rentalAvito() {
   const [vehicles, rows, raw] = await Promise.all([
-    publicVehicles(),
+    allVehicles(),
     db.siteSetting.findMany({ where: { key: { startsWith: 'avitoRental.' } } }),
-    db.vehicle.findMany({ select: { id: true, model: true, avito: true } }),
+    db.vehicle.findMany({ select: { id: true, model: true, avito: true, photos: true, platePhoto: true } }),
   ]);
   const get = <T,>(key: string) => json<T | null>(rows.find((r) => r.key === key)?.value ?? null, null);
   const terms: RentTerms = { ...DEFAULT_TERMS, ...get<Partial<RentTerms>>(TERMS_KEY) };
   const cars = await Promise.all(vehicles.map(async (v) => {
     const own = raw.find((x) => x.id === v.id)!;
     const x = avitoExtra(own);
-    const blank: RentCar = { on: false, make: '', model: '', generation: '', modification: '', body: '', cls: 'Премиум', extra: [], avitoId: '' };
+    const blank: RentCar = { on: false, make: '', model: '', generation: '', modification: '', body: '', cls: 'Премиум', extra: [], avitoId: '', text: '' };
     // Если модификация уже выбрана в карточке машины — подставляем её.
     const base = x.modification ? { ...blank, make: v.make, model: own.model, generation: x.generation, modification: x.modification } : blank;
     const set: RentCar = { ...base, ...get<Partial<RentCar>>(carKey(v.id)) };
-    return { v, set, problems: await rentProblems(v, set, terms) };
+    return { v, set, photos: avitoPhotos(own), problems: await rentProblems(v, set, terms) };
   }));
   return { terms, cars };
+}
+
+/** На Авито уходят все фото, но не больше 10. Фото с госномером — последнее, поэтому при обрезке его сохраняем. */
+export function avitoPhotos(own: { photos: string | null; platePhoto: boolean }) {
+  const all = json<string[]>(own.photos, []);
+  return own.platePhoto && all.length > 10 ? [...all.slice(0, 9), ...all.slice(-1)] : all.slice(0, 10);
 }
 
 export async function rentProblems(v: PublicVehicle, c: RentCar, t: RentTerms) {
@@ -57,8 +63,7 @@ export async function rentProblems(v: PublicVehicle, c: RentCar, t: RentTerms) {
   if (!c.modification) p.push('не выбрана модификация по каталогу Авито');
   else if (!mod) p.push('модификации нет в каталоге Авито — выберите заново');
   else if ((mod.from && v.year < mod.from) || (mod.to && v.year > mod.to)) p.push(`год ${v.year} не подходит к выбранной модификации`);
-  if (v.hourly) p.push('сдаётся только с водителем — для этой категории нужна посуточная аренда');
-  else if (!v.shortRate) p.push('нет цены за сутки');
+  if (!rentPrice(v)) p.push(v.hourly ? 'нет цены за час с водителем' : 'нет цены за сутки');
   if (!v.photos.length) p.push('нет фото');
   if (!t.insurance) p.push('в общих условиях не указана страховка');
   if (v.tariff.deposit && !avitoPay(t.depositPay).length) p.push('в общих условиях не указано, как вносится залог');
@@ -70,36 +75,37 @@ const tag = (k: string, v: string | number | null | undefined) => (v === null ||
 const options = (k: string, v: string[]) => (v.length ? `<${k}>${v.map((x) => `<Option>${esc(x)}</Option>`).join('')}</${k}>` : '');
 const rubles = (kop: number) => Math.round(kop / 100);
 
-/** Название — до 50 знаков, без цены. Если год не помещается — убираем его. */
-export function rentTitle(title: string, year: number) {
-  const full = `Аренда ${title}, ${year}`;
-  return full.length <= 50 ? full : `Аренда ${title}`.slice(0, 50).trim();
+/** «Аренда» + марка и модель по каталогу Авито, до 50 знаков; почасовые — «… с водителем». */
+export function rentTitle(make: string, model: string, driver = false) {
+  const tail = driver ? ' с водителем' : '';
+  return `Аренда ${`${make} ${model}`.slice(0, 50 - 'Аренда '.length - tail.length).trim()}${tail}`;
 }
 
-export async function rentAdXml(v: PublicVehicle, c: RentCar, t: RentTerms, photoUrl: (p: string) => string) {
+export async function rentAdXml(v: PublicVehicle, c: RentCar, t: RentTerms, photos: string[], photoUrl: (p: string) => string) {
   const mod = await rentModification(c);
   if (!mod) return '';
   const { deposit, includedKmPerDay: km, overmileagePerKm: over } = v.tariff;
   // Возраст и стаж идут отдельными полями (стаж у Авито — целое число), в тексте их не повторяем.
   const pay = deposit && t.depositPay.length ? [`Способ внесения залога: ${t.depositPay.join(', ').toLowerCase()}.`] : [];
-  const html = rentalText([...rentalTerms(v).filter((l) => !l.startsWith('Возраст')), ...pay], v.description, v.equipment, 5500).split('\n').map((l) => (!l ? '<br>' : isHead(l) ? `<p><strong>${esc(l)}</strong></p>` : `<p>${esc(l)}</p>`)).join('');
+  const text = c.text.trim() || rentalText([...rentalTerms(v).filter((l) => !l.startsWith('Возраст')), ...pay], v.description, v.equipment, 5500);
+  const html = text.split('\n').map((l) => l.trim()).map((l) => (!l ? '<br>' : isHead(l) ? `<p><strong>${esc(l)}</strong></p>` : `<p>${esc(l)}</p>`)).join('');
   return [
     '<Ad>',
     tag('Id', `rent-${v.id}`), tag('AvitoId', c.avitoId), tag('ListingFee', 'Package'),
     tag('ContactMethod', 'По телефону и в сообщениях'), tag('ContactPhone', t.phone), tag('Address', t.address),
     tag('Category', 'Предложение услуг'), tag('ServiceType', 'Автосервис, аренда'), tag('ServiceSubtype', 'Аренда авто'), tag('CarRentCategory', 'Авто для личного использования'),
-    tag('Title', rentTitle(v.title, v.year)), tag('Price', rubles(v.shortRate)),
+    tag('Title', rentTitle(c.make, c.model, v.hourly)), tag('Price', rubles(rentPrice(v))),
     tag('Make', c.make), tag('Model', c.model), tag('Generation', c.generation), tag('Modification', c.modification), tag('Year', v.year),
     tag('BodyType', mod.body), tag('Doors', mod.doors), tag('FuelType', mod.fuel), tag('DriveType', mod.drive), tag('Transmission', mod.transmission), tag('WheelType', 'Левый'),
     tag('Class', c.cls), options('Extra', c.extra),
-    tag('Age', MIN_AGE_YEARS), tag('DrivingExperience', t.experience),
+    tag('Age', v.minAge), tag('DrivingExperience', v.minExperience),
     tag('Deposit', deposit ? 'Да' : 'Нет'),
     ...(deposit ? [tag('PledgeAmount', rubles(deposit)), options('DepositPaymentMethod', avitoPay(t.depositPay)), tag('ReturnOfDeposit', t.depositDays)] : []),
     tag('InsuranceConditions', t.insurance), tag('MinimumRentalPeriod', t.minDays),
-    ...(km ? [tag('LimitMileage', 'Да'), tag('IncludedMileage', km), tag('OverLimitMileageCost', rubles(over))] : [tag('LimitMileage', 'Нет')]),
+    ...(km && !v.hourly ? [tag('LimitMileage', 'Да'), tag('IncludedMileage', km), tag('OverLimitMileageCost', rubles(over))] : [tag('LimitMileage', 'Нет')]),
     tag('WorkTimeFrom', t.from), tag('WorkTimeTo', t.to),
     `<Description><![CDATA[${html.replace(/]]>/g, ']]]]><![CDATA[>')}]]></Description>`,
-    `<Images>${v.photos.slice(0, 10).map((p) => `<Image url="${esc(photoUrl(p))}"/>`).join('')}</Images>`,
+    `<Images>${photos.map((p) => `<Image url="${esc(photoUrl(p))}"/>`).join('')}</Images>`,
     '</Ad>',
   ].join('');
 }

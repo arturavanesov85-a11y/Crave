@@ -9,7 +9,7 @@ import { parseRub } from '@/lib/money';
 import { parseLocal } from '@/lib/dates';
 import { can, Forbidden } from '@/lib/permissions';
 import { audit, normalizePhone } from '@/lib/orders';
-import { BUYER_FIELDS, textLines, type Buyer } from '@/lib/sales';
+import { BUYER_FIELDS, sitePhotos, textLines, type Buyer } from '@/lib/sales';
 import { removePublicFolder, removePublicPhoto, savePublicPhotos } from '@/lib/public-media';
 import { AUTO_FIELDS } from '@/lib/site-settings';
 
@@ -124,7 +124,7 @@ export async function saleCarSaveAction(_: ActionState, fd: FormData): Promise<A
     // Новая машина — первой в списке; дальше порядок меняют перетаскиванием.
     const top = await db.saleCar.aggregate({ _min: { sortOrder: true } });
     const sortOrder = (top._min.sortOrder ?? 1) - 1;
-    const car = await db.saleCar.create({ data: { ...data, slug, sortOrder, createdById: user.id, photos: src?.photos ?? null } });
+    const car = await db.saleCar.create({ data: { ...data, slug, sortOrder, createdById: user.id, photos: src ? JSON.stringify(sitePhotos(src)) : null } });
     const uploaded = await savePublicPhotos(fd.getAll('photos') as File[], `sales/${car.id}`);
     if (uploaded.length) await db.saleCar.update({ where: { id: car.id }, data: { photos: JSON.stringify([...json<string[]>(car.photos, []), ...uploaded]) } });
     await audit(db, user.id, 'salecar.create', 'salecar', car.id, { title: car.title, copyFrom: src?.slug });
@@ -233,7 +233,8 @@ export async function saleDealAction(_: ActionState, fd: FormData): Promise<Acti
         await tx.saleCar.update({ where: { id: car.id }, data: { status: kind, updatedAt: new Date() } });
         await audit(tx, user.id, `salecar.${kind}`, 'salecar', car.id, { client: f.clientName, price: f.price });
       });
-      return kind === 'reserved' ? 'Забронировано' : 'Отмечено как продано';
+      if (kind === 'reserved') return 'Забронировано';
+      return `Отмечено как продано${car.avitoStatus === 'live' ? '. Авито снимет объявление при ближайшей автозагрузке; закрыть его именно как проданное можно в кабинете Авито' : ''}`;
     }
 
     if (op === 'release') {
