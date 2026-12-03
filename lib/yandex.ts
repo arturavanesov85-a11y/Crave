@@ -5,6 +5,7 @@ import type { PublicVehicle } from './catalog';
 import { rub } from './money';
 import { DRIVER_MIN_HOURS, tierLabel } from './pricing';
 import type { publicSaleCars } from './sales';
+import { MIN_AGE_YEARS, MIN_EXPERIENCE_YEARS } from './customers';
 import { BODY_LABEL } from './site';
 
 type SaleCar = Awaited<ReturnType<typeof publicSaleCars>>[number];
@@ -20,40 +21,46 @@ const noRepeat = (s: string) => s.replace(/(\s)(\S.{3,}?)\s+\2$/i, '$1$2');
 /** Строки с телефонами, ссылками и никами Яндекс не пропускает. */
 const allowed = (l: string) => !/(https?:|www\.|t\.me|@\w|\b[\w-]+\.(ru|com|рф)\b|(\+7|\b8)[\s(-]*\d{3}[\s)-]*\d{3})/i.test(l);
 
+export const isHead = (l: string) => l.endsWith(':') || (/[А-ЯЁ]{4}/.test(l) && l === l.toUpperCase());
+
 /** Условия аренды, затем описание и комплектация из CRM. Лимит Яндекса — 3000 знаков: лишнее отрезается целыми строками. */
-export function rentalText(terms: string[], description: string | null, equipment: string[]) {
+export function rentalText(terms: string[], description: string | null, equipment: string[], limit = 3000) {
   const clean = (a: string[]) => a.map((l) => l.trim()).filter((l) => l && allowed(l));
-  const isHead = (l: string) => l.endsWith(':') || (/[А-ЯЁ]{4}/.test(l) && l === l.toUpperCase());
   const eq = clean(equipment);
   const out: string[] = clean(terms);
   const add = (a: string[]) => a.forEach((l, i) => out.push(...(i === 0 || isHead(l) ? ['', l] : [l])));
   add(clean((description ?? '').split('\n')));
   add(eq.length && !isHead(eq[0]) ? ['Комплектация:', ...eq] : eq);
-  while (out.join('\n').length > 3000 || !out[out.length - 1] || isHead(out[out.length - 1])) out.pop();
+  while (out.join('\n').length > limit || !out[out.length - 1] || isHead(out[out.length - 1])) out.pop();
   return out.join('\n');
 }
 
-export function rentalOffer(v: PublicVehicle, base: string, photoUrl: (p: string) => string): YandexOffer | null {
-  const price = v.hourly ? v.tariff.driverPerHour : v.shortRate;
-  if (!price) return null;
+/** Условия аренды построчно; первая строка — что означает цена. */
+export function rentalTerms(v: PublicVehicle) {
   const tiers = [...v.tariff.tiers].sort((a, b) => a.minDays - b.minDays);
   const terms = v.hourly
     ? `Цена за 1 час с водителем, минимальный заказ — ${DRIVER_MIN_HOURS} часа.`
     : `Цена за сутки при аренде на ${tiers[1] ? tierLabel(tiers[0].minDays, tiers) : 'любой срок'}.${tiers.length > 1 ? ' Чем дольше срок, тем ниже цена.' : ''}`;
-  const lines = [
+  return [
     terms,
     ...(v.hourly ? [] : tiers.slice(1).map((t) => `${tierLabel(t.minDays, tiers)} — ${rub(t.dailyRate)} в сутки`)),
     v.hourly ? '' : `Включено ${v.tariff.includedKmPerDay} км в сутки.`,
     v.tariff.deposit ? `Залог от ${rub(v.tariff.deposit)}, возвращается после аренды.` : '',
     `${v.year} год, ${v.powerHp} л.с., привод ${v.drive}, ${v.fuel}.`,
-    'Возраст от 20 лет, стаж от 1,5 лет.',
+    `Возраст от ${MIN_AGE_YEARS} лет, стаж от ${MIN_EXPERIENCE_YEARS} лет.`,
   ];
+}
+
+export function rentalOffer(v: PublicVehicle, base: string, photoUrl: (p: string) => string): YandexOffer | null {
+  const price = v.hourly ? v.tariff.driverPerHour : v.shortRate;
+  if (!price) return null;
+  const lines = rentalTerms(v);
   return {
     id: `rent${v.id}`, category: 1, unit: v.hourly ? 'час' : 'день', available: true, vendor: v.make, price: price / 100,
     name: cut(`Аренда ${noRepeat(v.title)}, ${v.year}, ${v.hourly ? 'с водителем, 1 час' : '1 сутки'}`, 250),
     url: `${base}/avtopark/${v.slug}?${UTM}&utm_campaign=rental`,
     picture: v.photos[0] ? photoUrl(v.photos[0]) : null,
-    short: cut(`${terms} ${v.powerHp} л.с., ${v.year} год.`, 250),
+    short: cut(`${lines[0]} ${v.powerHp} л.с., ${v.year} год.`, 250),
     description: rentalText(lines, v.description, v.equipment),
   };
 }

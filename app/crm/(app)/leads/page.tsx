@@ -14,7 +14,7 @@ import { leadAction } from '../../actions';
 export const metadata = { title: 'Заявки' };
 
 const STATUS: Record<string, string> = { new: 'Новая', in_progress: 'В работе', converted: 'Заказ создан', rejected: 'Отклонена', spam: 'Спам' };
-const KIND: Record<string, string> = { booking_request: 'Бронирование', callback: 'Обратный звонок', purchase: 'Покупка', service_request: 'Запись в сервис', custom_order: 'Авто под заказ' };
+const KIND: Record<string, string> = { booking_request: 'Бронирование', callback: 'Обратный звонок', purchase: 'Покупка', service_request: 'Запись в сервис', custom_order: 'Авто под заказ', avito_message: 'Сообщение с Авито' };
 
 export default async function Leads({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser(['leads.rental', 'leads.sales', 'leads.service']);
@@ -69,6 +69,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
                 <span className="muted small">Ответственный: {l.assigneeId ? users.get(l.assigneeId)?.fullName : 'не назначен'}</span>
               </div>
               <div className="wrap-row" style={{ flex: '1 1 260px', justifyContent: 'flex-end' }}>
+                {payload.avitoChatId ? <Link className="btn btn-sm btn-ghost" href={`/crm/leads/${l.id}`}>{l.viewedAt ? 'Переписка' : 'Переписка · новое'}</Link> : null}
                 {l.orderId ? <Link className="btn btn-sm btn-primary" href={`/crm/orders/${l.orderId}`}>Открыть заказ</Link> : null}
                 {!l.orderId && dir === 'rental' && can(user, 'rental.write') ? <Link className="btn btn-sm btn-primary" href={`/crm/orders/new?lead=${l.id}`}>Создать заказ</Link> : null}
                 {l.status === 'new' ? <ActionForm action={leadAction} hidden={{ leadId: l.id, status: 'in_progress' }} submit="Взять в работу" variant="ghost" /> : null}

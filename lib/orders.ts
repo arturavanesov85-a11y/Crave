@@ -162,6 +162,9 @@ export async function createCrmOrder(user: SessionUser, input: { vehicleId: stri
   const { quote: q, tariff, settings } = await quoteFor(input.vehicleId, input.pickupAt, input.returnAt, input.services);
   if (!q.ok || !tariff) throw new Error(q.ok ? 'Нет тарифа' : q.error);
   return withBookingLock(async (tx) => {
+    // Клиент с Авито приходит без телефона: дописываем номер в его карточку, а не заводим вторую.
+    const from = input.leadId ? (await tx.lead.findUnique({ where: { id: input.leadId }, include: { customer: true } }))?.customer : null;
+    if (from && !from.phone && !(await tx.customer.findUnique({ where: { phone: input.phone } }))) await tx.customer.update({ where: { id: from.id }, data: { phone: input.phone, fullName: input.name } });
     const customer = await upsertCustomer(tx, { name: input.name, phone: input.phone, email: input.email }, 'rental');
     const order = await tx.rentalOrder.create({
       data: {

@@ -1,3 +1,4 @@
+import { MIN_EXPERIENCE_YEARS } from '@/lib/customers';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { publicVehicle } from '@/lib/catalog';
@@ -80,7 +81,7 @@ export default async function CarPage({ params, searchParams }: Props) {
 
           <section className="stack" style={{ gap: 8 }}>
             <h2 className="section-title" style={{ fontSize: 28 }}>Получение и возврат</h2>
-            <p className="text-2">Возраст от 20 лет, стаж от 1,5 лет. Нужны паспорт и водительское удостоверение. Подробнее — в <Link href="/usloviya-arendy">условиях аренды</Link>.</p>
+            <p className="text-2">Возраст от 20 лет, стаж от {MIN_EXPERIENCE_YEARS} лет. Нужны паспорт и водительское удостоверение. Подробнее — в <Link href="/usloviya-arendy">условиях аренды</Link>.</p>
           </section>
         </div>
 

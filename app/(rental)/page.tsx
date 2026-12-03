@@ -1,3 +1,4 @@
+import { MIN_EXPERIENCE_YEARS } from '@/lib/customers';
 import Link from 'next/link';
 import { publicVehicles } from '@/lib/catalog';
 import { CarCard, CarPhoto } from '@/components/site/CarCard';
@@ -44,7 +45,7 @@ export default async function Home() {
       <section className="wrap" aria-label="Краткие условия" style={{ paddingBottom: 64 }}>
         <div className="facts">
           <div><b>от 20 лет</b><span className="muted small">возраст водителя</span></div>
-          <div><b>от 1,5 лет</b><span className="muted small">водительский стаж</span></div>
+          <div><b>от {MIN_EXPERIENCE_YEARS} лет</b><span className="muted small">водительский стаж</span></div>
           <div><b>250 км / сутки</b><span className="muted small">включено в стоимость</span></div>
           <div><b>от {rub(minDeposit)}</b><span className="muted small">залог, отдельно от стоимости</span></div>
         </div>

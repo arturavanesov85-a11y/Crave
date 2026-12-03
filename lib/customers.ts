@@ -1,6 +1,6 @@
 // Проверка клиента по опубликованным требованиям к арендатору (условия аренды на сайте).
 export const MIN_AGE_YEARS = 20;
-export const MIN_EXPERIENCE_YEARS = 1.5;
+export const MIN_EXPERIENCE_YEARS = 2;
 
 function yearsBetween(from: Date, to: Date) {
   return (to.getTime() - from.getTime()) / (365.2425 * 86400000);
@@ -11,7 +11,7 @@ export function eligibility(c: { birthDate: Date | null; drivingSince: Date | nu
   const exp = c.drivingSince ? yearsBetween(c.drivingSince, at) : null;
   const issues: string[] = [];
   if (age != null && age < MIN_AGE_YEARS) issues.push(`возраст ${age} — меньше ${MIN_AGE_YEARS} лет`);
-  if (exp != null && exp < MIN_EXPERIENCE_YEARS) issues.push(`стаж ${exp.toFixed(1).replace('.', ',')} — меньше ${String(MIN_EXPERIENCE_YEARS).replace('.', ',')} лет`);
+  if (exp != null && exp < MIN_EXPERIENCE_YEARS) issues.push(`стаж ${(Math.floor(exp * 10) / 10).toFixed(1).replace('.', ',')} — меньше ${MIN_EXPERIENCE_YEARS} лет`);
   const unknown: string[] = [];
   if (age == null) unknown.push('дата рождения');
   if (exp == null) unknown.push('начало стажа');

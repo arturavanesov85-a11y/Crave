@@ -7,7 +7,7 @@ import { currentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { parseLocal } from '@/lib/dates';
 import { parseRub, rub } from '@/lib/money';
-import { can, Forbidden, type SessionUser } from '@/lib/permissions';
+import { type Perm, can, Forbidden, type SessionUser } from '@/lib/permissions';
 import { audit, normalizePhone, upsertCustomer } from '@/lib/orders';
 import { stageOf, statusForStage, STAGES, WS, type WsDirection } from '@/lib/workspace';
 
@@ -143,14 +143,18 @@ export async function requestNoteAction(_: ActionState, fd: FormData): Promise<A
 /** Ответ покупателю в чат Авито прямо из заявки. */
 export async function avitoReplyAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
-    const { lead, direction } = await loadLead(str(fd, 'id'));
-    const user = await guard(direction);
+    const lead = await db.lead.findUnique({ where: { id: str(fd, 'id') } });
+    if (!lead) throw new Error('Заявка не найдена');
+    // Прокат отвечает из своего аккаунта Авито, поэтому право — по направлению заявки.
+    const user = await currentUser();
+    if (!user) throw new Forbidden('Сессия истекла — войдите снова');
+    if (!can(user, `leads.${lead.direction}` as Perm)) throw new Forbidden();
     const text = str(fd, 'text').slice(0, 3000);
     if (!text) throw new Error('Пустое сообщение');
-    const { leadAvitoChat, sendAvitoMessage } = await import('@/lib/avito-api');
+    const { avitoAccountOf, leadAvitoChat, sendAvitoMessage } = await import('@/lib/avito-api');
     const chatId = (JSON.parse(lead.payload || '{}') as { avitoChatId?: string }).avitoChatId;
     if (!chatId || !leadAvitoChat(lead.payload)) throw new Error('Заявка не из Авито');
-    await sendAvitoMessage(chatId, text);
+    await sendAvitoMessage(chatId, text, avitoAccountOf(lead.direction));
     await db.leadNote.create({ data: { leadId: lead.id, authorId: user.id, kind: 'comment', text: `Ответ в Авито: ${text}` } });
     return 'Отправлено в чат Авито';
   });

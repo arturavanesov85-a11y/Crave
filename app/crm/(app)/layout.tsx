@@ -13,7 +13,7 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const dirs = directionsOf(user);
   const [newRental, newSales, newService] = await Promise.all(
-    (['rental', 'sales', 'service'] as const).map((d) => db.lead.count({ where: d === 'rental' ? { status: 'new', direction: d } : { direction: d, viewedAt: null, status: { in: ['new', 'in_progress'] } } })),
+    (['rental', 'sales', 'service'] as const).map((d) => db.lead.count({ where: d === 'rental' ? { direction: d, OR: [{ status: 'new' }, { status: 'in_progress', kind: 'avito_message', viewedAt: null }] } : { direction: d, viewedAt: null, status: { in: ['new', 'in_progress'] } } })),
   );
   // Меню: «Сегодня» → направления (раскрывающиеся группы) → «Клиенты» → «Настройки».
   // Пункты без доступа не показываются, пустые группы тоже.
@@ -49,7 +49,7 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
       label: 'Площадки',
       items: [
         ...link('/crm/yandex', 'Яндекс', !!yandexAccess(user)),
-        ...link('/crm/avito', 'Авито', can(user, 'sales.catalog')),
+        ...link('/crm/avito', 'Авито', !!yandexAccess(user)),
       ],
     },
     ...link('/crm/customers', 'Клиенты', can(user, 'customers.read')),

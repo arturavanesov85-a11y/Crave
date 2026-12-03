@@ -2,9 +2,11 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { CopyLink } from '@/components/crm/CopyLink';
-import { DIRECTION_URLS } from '@/lib/site';
+import { BODY_LABEL, DIRECTION_URLS } from '@/lib/site';
 import { yandexAccess } from '@/lib/permissions';
 import { yandexOffers } from '@/lib/yandex-offers';
+import { rentalAvito, rentModification } from '@/lib/avito-rental';
+import { ProkatPrices } from './ProkatPrices';
 import { YandexPicker } from './YandexPicker';
 
 export const metadata = { title: 'Яндекс' };
@@ -21,6 +23,15 @@ export default async function YandexPage() {
     id: o.id, category: o.category, name: o.name, available: o.available,
     price: `${o.price.toLocaleString('ru-RU')} ₽${o.unit ? ` / ${o.unit}` : ''}`,
     note: !o.picture ? 'нет фото' : o.description.length < 150 ? 'нет описания в CRM' : null,
+  }));
+  // Порядок — как в окне «Редактирование ценовой категории». Коробка есть только в каталоге Авито.
+  const cars = only === 'sale' ? [] : await Promise.all((await rentalAvito()).cars.map(async ({ v, set }) => {
+    const mod = set.modification ? await rentModification(set) : null;
+    const facts: [string, string | null][] = [
+      ['Коробка', mod?.transmission ?? null], ['Привод', v.drive], ['Мощность', `${v.powerHp} л.с.`], ['Мест', v.seats ? String(v.seats) : null],
+      ['Топливо', v.fuel], ['Цвет', v.colorExterior], ['Кузов', BODY_LABEL[v.bodyType] ?? v.bodyType], ['Год', String(v.year)],
+    ];
+    return { id: v.id, title: `${v.title}, ${v.year}`, hourly: v.hourly, facts };
   }));
   return (
     <>
@@ -39,6 +50,13 @@ export default async function YandexPage() {
         {only !== 'rental' ? <CopyLink label="Салон" url={`${base}/api/yandex/feed?only=sale`} /> : null}
         {only === 'all' ? <CopyLink label="Все машины" url={`${base}/api/yandex/feed`} /> : null}
       </section>
+      {only !== 'sale' ? (
+        <section className="card pad stack" style={{ gap: 14 }}>
+          <h2>Цены для кабинета проката Яндекса</h2>
+          <p className="text-2 small">Скачайте файл с ценами в кабинете rcadmin.yandex.net, выберите его здесь и загрузите обратно готовый файл. Перед загрузкой обновите страницу кабинета, иначе Яндекс ответит «Ошибка ревизии». Неделя считается по ставке от 7 суток × 7, месяц — от 30 суток × 30.</p>
+          <ProkatPrices cars={cars} />
+        </section>
+      ) : null}
     </>
   );
 }

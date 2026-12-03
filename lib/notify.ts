@@ -266,9 +266,9 @@ export async function notifyAccessRequest(linkId: string) {
   await deliver('staff', to, text, [[{ text: 'Открыть запросы', url: appUrl('/crm/settings/telegram') }]]);
 }
 
-/** Сообщение покупателя с Авито — сотрудникам продаж: новая заявка или новое сообщение в существующей. */
-export async function notifyAvitoMessage(leadId: string, chatId: string, buyer: string, item: string | null, text: string, isNew: boolean) {
-  const to = await staffWith(['leads.sales']);
+/** Сообщение с Авито — сотрудникам продаж или проката: новая заявка или новое сообщение в существующей. */
+export async function notifyAvitoMessage(leadId: string, chatId: string, buyer: string, item: string | null, text: string, isNew: boolean, acc: 'sales' | 'rental' = 'sales') {
+  const to = await staffWith([acc === 'rental' ? 'leads.rental' : 'leads.sales']);
   const { avitoChatUrl } = await import('./avito-api');
-  await deliver('staff', to, `<b>${isNew ? 'Авито: новая заявка' : 'Авито: новое сообщение'}</b>\n${esc(buyer)}${item ? `\n${esc(item)}` : ''}\n«${esc(text.slice(0, 800))}»`, [[{ text: 'Открыть заявку', url: appUrl(`/crm/requests/${leadId}`) }, { text: 'Чат на Авито', url: avitoChatUrl(chatId) }]]);
+  await deliver('staff', to, `<b>${acc === 'rental' ? 'Авито, прокат' : 'Авито'}: ${isNew ? 'новая заявка' : 'новое сообщение'}</b>\n${esc(buyer)}${item ? `\n${esc(item)}` : ''}\n«${esc(text.slice(0, 800))}»`, [[{ text: 'Открыть заявку', url: appUrl(acc === 'rental' ? `/crm/leads/${leadId}` : `/crm/requests/${leadId}`) }, { text: 'Чат на Авито', url: avitoChatUrl(chatId) }]]);
 }
