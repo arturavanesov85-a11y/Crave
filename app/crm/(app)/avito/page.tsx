@@ -87,6 +87,9 @@ async function Rental({ url }: { url: string }) {
             <div className="wrap-row" style={{ gap: '0 20px' }}>{DEPOSIT_PAY.map((x) => <label key={x} className="check"><input type="checkbox" name="depositPay" value={x} defaultChecked={t.depositPay.includes(x)} />{x}</label>)}</div>
           </div>
           <label className="field">Адрес<input className="input" name="address" defaultValue={t.address} maxLength={256} required /></label>
+          <label className="field">Подпись под каждым объявлением<textarea className="input" name="sign" rows={2} maxLength={500} defaultValue={t.sign} placeholder="пусто — без подписи" /></label>
+          <label className="field">Ключевые фразы через запятую<textarea className="input" name="tags" rows={6} maxLength={2500} defaultValue={t.tags} placeholder="пусто — не добавлять" /></label>
+          <p className="muted small">Вместо {'{модель}'} подставится «Zeekr 8X», {'{рус}'} — «Зикр 8X», {'{название}'} — как на сайте, {'{кузова}'} — «внедорожника». Фразы, которые к машине не подходят (например, «без залога» или «Stage 1»), пропускаются. Если Авито отклонит объявления из-за списка фраз, очистите это поле.</p>
           <label className="field">Телефон в объявлениях<input className="input" name="phone" type="tel" defaultValue={t.phone} placeholder="пусто — телефон из профиля Авито" /></label>
         </ActionDialog>
       </div>
@@ -109,7 +112,7 @@ async function Rental({ url }: { url: string }) {
         </table>
         {!cars.length ? <p className="muted pad">Нет машин проката, размещённых на сайте.</p> : null}
       </div>
-      <p className="muted small">Описание в объявлении — из поля «Описание для Авито» в «Настроить», а если оно пустое: условия аренды, описание и комплектация из карточки машины. Фото — первые 10. Отправить машину на Авито или снять её можно в карточке автомобиля.</p>
+      <p className="muted small">Текст объявления: описание, условия аренды из тарифа, комплектация, подпись и ключевые фразы из «Общих условий». Посмотреть его целиком можно в карточке автомобиля. Фото — не больше 10. Отправить машину на Авито или снять её можно в карточке автомобиля.</p>
     </section>
   );
 }

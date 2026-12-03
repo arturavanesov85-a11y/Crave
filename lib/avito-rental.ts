@@ -4,7 +4,8 @@
 import { AVITO_DEFAULT_ADDRESS, avitoCatalog, avitoExtra } from './avito';
 import { allVehicles, type PublicVehicle } from './catalog';
 import { db, json } from './db';
-import { isHead, rentalTerms, rentalText, rentPrice } from './yandex';
+import { DEFAULT_SIGN, DEFAULT_TAGS, rentDescription, rentHtml } from './avito-rent-text';
+import { rentPrice } from './yandex';
 
 export const INSURANCE = ['Нет страховки', 'ОСАГО', 'КАСКО', 'ОСАГО и КАСКО'];
 /** Авито знает только первые два способа; «Перевод» попадает в текст объявления. */
@@ -16,10 +17,10 @@ export const EXTRA = ['Кондиционер', 'Аудиосистема', 'Cи
 export const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
 /** Общие условия — одинаковы для всех машин проката. */
-export type RentTerms = { insurance: string; depositPay: string[]; depositDays: number; minDays: number; from: string; to: string; address: string; phone: string };
-export const DEFAULT_TERMS: RentTerms = { insurance: 'ОСАГО и КАСКО', depositPay: DEPOSIT_PAY, depositDays: 21, minDays: 1, from: '00:00', to: '23:59', address: AVITO_DEFAULT_ADDRESS, phone: '' };
+export type RentTerms = { insurance: string; depositPay: string[]; depositDays: number; minDays: number; from: string; to: string; address: string; phone: string; /** строка под каждым объявлением */ sign: string; /** ключевые фразы через запятую; пусто — не добавлять */ tags: string };
+export const DEFAULT_TERMS: RentTerms = { insurance: 'ОСАГО и КАСКО', depositPay: DEPOSIT_PAY, depositDays: 21, minDays: 1, from: '00:00', to: '23:59', address: AVITO_DEFAULT_ADDRESS, phone: '', sign: DEFAULT_SIGN, tags: DEFAULT_TAGS };
 /** Настройки одной машины: выгружать ли и чему она соответствует в каталоге Авито. */
-export type RentCar = { on: boolean; /** когда нажали «Отправить на Авито» */ since?: string; make: string; model: string; generation: string; modification: string; body: string; cls: string; extra: string[]; avitoId: string; /** Своё описание для Авито; пусто — собирается из тарифа и карточки. */ text: string };
+export type RentCar = { on: boolean; /** когда нажали «Отправить на Авито» */ since?: string; make: string; model: string; generation: string; modification: string; body: string; cls: string; extra: string[]; avitoId: string; /** Описание для Авито вместо описания с сайта; условия, комплектация и подпись добавляются всегда. */ text: string };
 
 export const TERMS_KEY = 'avitoRental.terms';
 export const carKey = (id: string) => `avitoRental.car.${id}`;
@@ -81,14 +82,16 @@ export function rentTitle(make: string, model: string, driver = false) {
   return `Аренда ${`${make} ${model}`.slice(0, 50 - 'Аренда '.length - tail.length).trim()}${tail}`;
 }
 
+const isManual = (mod: { transmission: string } | null) => /механ/i.test(mod?.transmission ?? '');
+
+/** Текст объявления таким, каким он уйдёт на Авито, — для просмотра в карточке. */
+export const rentPreview = async (v: PublicVehicle, c: RentCar, t: RentTerms) => rentDescription(v, c, t, isManual(await rentModification(c))).join('\n');
+
 export async function rentAdXml(v: PublicVehicle, c: RentCar, t: RentTerms, photos: string[], photoUrl: (p: string) => string) {
   const mod = await rentModification(c);
   if (!mod) return '';
   const { deposit, includedKmPerDay: km, overmileagePerKm: over } = v.tariff;
-  // Возраст и стаж идут отдельными полями (стаж у Авито — целое число), в тексте их не повторяем.
-  const pay = deposit && t.depositPay.length ? [`Способ внесения залога: ${t.depositPay.join(', ').toLowerCase()}.`] : [];
-  const text = c.text.trim() || rentalText([...rentalTerms(v).filter((l) => !l.startsWith('Возраст')), ...pay], v.description, v.equipment, 5500);
-  const html = text.split('\n').map((l) => l.trim()).map((l) => (!l ? '<br>' : isHead(l) ? `<p><strong>${esc(l)}</strong></p>` : `<p>${esc(l)}</p>`)).join('');
+  const html = rentHtml(rentDescription(v, c, t, isManual(mod)));
   return [
     '<Ad>',
     tag('Id', `rent-${v.id}`), tag('AvitoId', c.avitoId), tag('ListingFee', 'Package'),

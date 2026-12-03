@@ -78,7 +78,7 @@ function Fields({ id, year, set, classes, extras, onDone }: Props & { onDone: ()
         {select('Модификация', 'modification', mod, setMod, modOpts, !!gen)}
         <label className="field">Класс<select className="input" name="cls" defaultValue={set.cls}>{classes.map((c) => <option key={c}>{c}</option>)}</select></label>
       </div>
-      <label className="field">Описание для Авито<textarea className="input" name="text" rows={7} maxLength={6000} defaultValue={set.text} placeholder="пусто — условия аренды, описание и комплектация из карточки машины" /></label>
+      <label className="field">Описание для Авито<textarea className="input" name="text" rows={7} maxLength={3000} defaultValue={set.text} placeholder="пусто — описание с сайта. Условия аренды, комплектация и подпись добавятся сами" /></label>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="muted small" style={{ padding: 0 }}>Есть в машине</legend>
         <div className="grid-2">{extras.map((x) => <label key={x} className="check"><input type="checkbox" name="extra" value={x} defaultChecked={set.extra.includes(x)} />{x}</label>)}</div>

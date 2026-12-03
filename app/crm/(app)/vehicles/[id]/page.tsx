@@ -20,7 +20,7 @@ import { rulesText } from '@/lib/customers';
 import { HourlyToggle } from '@/components/crm/HourlyToggle';
 import { AvitoSection } from '@/components/crm/AvitoSection';
 import { YandexSection } from '@/components/crm/YandexSection';
-import { CAR_CLASS, EXTRA, rentalAvito } from '@/lib/avito-rental';
+import { CAR_CLASS, EXTRA, rentalAvito, rentPreview } from '@/lib/avito-rental';
 import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
 import { rentalYandexProblem } from '@/lib/yandex-offers';
 import { rentAvitoAction } from '../../../avito-rental-actions';
@@ -51,7 +51,8 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
   const occ = v.occupancies.filter((o) => isActive(o, now));
   const photos = json<string[]>(v.photos, []);
   const hourly = !!active?.driverOnly;
-  const avito = (await rentalAvito()).cars.find((c) => c.v.id === id);
+  const rental = await rentalAvito();
+  const avito = rental.cars.find((c) => c.v.id === id);
   const onSite = v.isPublished && !!active;
   const termsFields = (
     <>
@@ -134,7 +135,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
 
           {avito ? (
             <AvitoSection
-              carId={id} live={avito.set.on} onSite={onSite} problems={avito.problems} since={avito.set.since ? fmtDateTime(new Date(avito.set.since)) : null} avitoId={avito.set.avitoId} canWrite={fw} action={rentAvitoAction}
+              carId={id} live={avito.set.on} onSite={onSite} problems={avito.problems} since={avito.set.since ? fmtDateTime(new Date(avito.set.since)) : null} avitoId={avito.set.avitoId} canWrite={fw} action={rentAvitoAction} preview={await rentPreview(avito.v, avito.set, rental.terms)}
               tag={avitoPlatform({ sent: avito.set.on, problems: avito.problems, ad: findAd(await avitoAds('rental'), `rent-${id}`, avito.set.avitoId), avitoId: avito.set.avitoId })}
               about="Аккаунт проката, раздел «Аренда авто». Цена, залог и пробег берутся из тарифа, фото — из этой карточки. Модификация по каталогу Авито и описание — в «Настроить»."
             >
