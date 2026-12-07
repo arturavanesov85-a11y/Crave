@@ -24,7 +24,6 @@ export function DirectionSwitcher({ active }: { active: Dir }) {
 
 const LOGO: Record<Dir, 'rental' | 'auto' | 'service'> = { rental: 'rental', sales: 'auto', service: 'service' };
 
-// Сайт проката самостоятельный: переключатель направлений показывается только на сайтах автосалона и сервиса.
 export function SiteHeader({ active, home, nav }: { active: Dir; home: string; nav: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -39,7 +38,7 @@ export function SiteHeader({ active, home, nav }: { active: Dir; home: string; n
             {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
           </svg>
         </button>
-        {active !== 'rental' ? <DirectionSwitcher active={active} /> : null}
+        <DirectionSwitcher active={active} />
         <nav className="site-nav" aria-label="Разделы">
           {nav.map((n) => (
             <Link key={n.href} href={n.href} aria-current={path === n.href || (n.href !== home && path.startsWith(n.href)) ? 'page' : undefined} onClick={() => setOpen(false)}>
@@ -65,14 +64,12 @@ export function SiteFooter({ name, links, active }: { name: string; links: NavIt
           <a href={CONTACTS.phoneHref}>{CONTACTS.phone}</a>
           <a href={CONTACTS.telegram}>Telegram</a>
         </div>
-        {active !== 'rental' ? (
         <nav className="col" aria-label="Направления в подвале">
           <span className="eyebrow" style={{ color: 'var(--muted)' }}>Направления</span>
           <a href={DIRECTION_URLS.rental}>Прокат</a>
           <a href={DIRECTION_URLS.sales}>Автосалон</a>
           <a href={DIRECTION_URLS.service}>Сервис</a>
         </nav>
-        ) : null}
         <nav className="col" aria-label="Информация">
           {links.map((l) => (
             <Link key={l.href} href={l.href}>{l.label}</Link>
