@@ -4,9 +4,11 @@ import { rub } from '@/lib/money';
 import { SERVICE_FIELDS, serviceTexts } from '@/lib/site-settings';
 import { DIRECTION_URLS } from '@/lib/site';
 import { ActionDialog, ActionForm } from '@/components/crm/ActionForm';
+import { TabsNav } from '@/components/crm/SectionTabs';
+import { siteTabs } from '@/lib/crm-sections';
 import { serviceItemDeleteAction, serviceItemMoveAction, serviceItemSaveAction, serviceTextsAction } from '../../service-actions';
 
-export const metadata = { title: 'Сайт сервиса' };
+export const metadata = { title: 'Настройки сайтов · сервис' };
 
 function ItemFields({ item }: { item?: { name: string; description: string | null; priceFrom: number | null; isPublished: boolean } }) {
   return (
@@ -22,12 +24,13 @@ function ItemFields({ item }: { item?: { name: string; description: string | nul
 const SUGGEST = ['Плановое ТО', 'Диагностика', 'Замена масла и фильтров', 'Тормозная система', 'Подвеска', 'Шиномонтаж и хранение шин', 'Кузовной ремонт', 'Детейлинг и полировка', 'Защитная плёнка', 'Чип-тюнинг', 'Выхлопная система', 'Электрика', 'Кондиционер', 'Предпродажная подготовка'];
 
 export default async function ServiceSite() {
-  await requireUser('service.site');
+  const user = await requireUser('service.site');
   const [t, items] = await Promise.all([serviceTexts(), db.serviceItem.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] })]);
   return (
     <div className="stack" style={{ maxWidth: 900 }}>
       <div className="toolbar">
-        <h1>Сайт сервиса</h1>
+        <h1>Настройки сайтов</h1>
+        <TabsNav tabs={siteTabs(user)} current="/crm/service-site" label="Сайт" />
         <div className="grow" />
         <a className="btn btn-quiet btn-sm" href={DIRECTION_URLS.service} target="_blank" rel="noreferrer">Открыть сайт</a>
       </div>

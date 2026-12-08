@@ -301,3 +301,9 @@ tr.row-dragging { opacity: .55; background: var(--surface-2, rgba(200, 169, 106,
 /* Пометка «Авито» у машин, отправленных в автозагрузку */
 .tag.avito-tag { background: #00aaff1f; color: #3ab4ff; border-color: #00aaff55; }
 .tag.yandex-tag { background: #fc3f1d1f; color: #ff7a5f; border-color: #fc3f1d55; }
+
+/* Вкладки карточки машины */
+.card-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.card-tabs button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font-size: 14px; white-space: nowrap; cursor: pointer; }
+.card-tabs button[aria-selected='true'] { border-bottom-color: var(--gold); color: var(--text); font-weight: 600; }
+.card-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }

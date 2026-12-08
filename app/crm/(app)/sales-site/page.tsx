@@ -3,17 +3,20 @@ import { requireUser } from '@/lib/auth';
 import { AUTO_FIELDS, autoTexts } from '@/lib/site-settings';
 import { DIRECTION_URLS } from '@/lib/site';
 import { ActionForm } from '@/components/crm/ActionForm';
+import { TabsNav } from '@/components/crm/SectionTabs';
+import { siteTabs } from '@/lib/crm-sections';
 import { siteTextsAction } from '../../sales-actions';
 
-export const metadata = { title: 'Сайт автосалона' };
+export const metadata = { title: 'Настройки сайтов · салон' };
 
 export default async function SalesSite() {
-  await requireUser('sales.catalog');
+  const user = await requireUser('sales.catalog');
   const t = await autoTexts();
   return (
     <div className="stack" style={{ maxWidth: 860 }}>
       <div className="toolbar">
-        <h1>Сайт автосалона</h1>
+        <h1>Настройки сайтов</h1>
+        <TabsNav tabs={siteTabs(user)} current="/crm/sales-site" label="Сайт" />
         <div className="grow" />
         <Link className="btn btn-quiet btn-sm" href="/crm/sales-cars">Авто в продаже</Link>
         <a className="btn btn-quiet btn-sm" href={DIRECTION_URLS.sales} target="_blank" rel="noreferrer">Открыть сайт</a>

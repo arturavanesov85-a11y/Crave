@@ -2,6 +2,8 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { CopyLink } from '@/components/crm/CopyLink';
+import { SectionTabs } from '@/components/crm/SectionTabs';
+import { platformTabs } from '@/lib/crm-sections';
 import { BODY_LABEL, DIRECTION_URLS } from '@/lib/site';
 import { yandexAccess } from '@/lib/permissions';
 import { yandexOffers } from '@/lib/yandex-offers';
@@ -35,7 +37,7 @@ export default async function YandexPage() {
   }));
   return (
     <>
-      <div className="toolbar"><h1>Яндекс</h1></div>
+      <SectionTabs title="Площадки" tabs={platformTabs(user)} current="/crm/yandex" />
       <section className="card pad stack" style={{ gap: 12 }}>
         <h2>Файл Excel для Яндекс Бизнеса</h2>
         <p className="text-2 small">Отметьте машины и скачайте файл. В кабинете Яндекса: «Товары и услуги» → источник «Вручную, из файла» → «Загрузить XLS/YML» → «XLS».</p>

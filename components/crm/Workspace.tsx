@@ -10,6 +10,8 @@ import type { SessionUser } from '@/lib/permissions';
 import { usersById } from '@/lib/crm-data';
 import { LEAD_KIND, STAGES, WS, stageOf, type WsDirection } from '@/lib/workspace';
 import { ActionDialog } from './ActionForm';
+import { TabsNav } from './SectionTabs';
+import { leadTabs } from '@/lib/crm-sections';
 import { requestCreateAction } from '@/app/crm/workspace-actions';
 
 export async function Workspace({ direction, user, sp }: { direction: WsDirection; user: SessionUser; sp: Record<string, string | undefined> }) {
@@ -57,7 +59,8 @@ export async function Workspace({ direction, user, sp }: { direction: WsDirectio
   return (
     <>
       <div className="toolbar">
-        <h1>{ws.title}</h1>
+        <h1>Заявки</h1>
+        <TabsNav tabs={await leadTabs(user)} current={ws.path} label="Направление" />
         <div className="grow" />
         <form className="wrap-row" style={{ gap: 8 }}>
           {mine ? <input type="hidden" name="mine" value="1" /> : null}

@@ -5,10 +5,12 @@ import { requireUser } from '@/lib/auth';
 import { deleteRecordAction } from '@/app/crm/trash-actions';
 import { db, json } from '@/lib/db';
 import { fmtDateTime } from '@/lib/dates';
-import { can, homePath, DIRECTION_LABEL, type Direction } from '@/lib/permissions';
+import { can, homePath, type Direction } from '@/lib/permissions';
 import { formatPhone } from '@/lib/orders';
 import { usersById } from '@/lib/crm-data';
 import { ActionForm } from '@/components/crm/ActionForm';
+import { SectionTabs } from '@/components/crm/SectionTabs';
+import { leadTabs } from '@/lib/crm-sections';
 import { leadAction } from '../../actions';
 
 export const metadata = { title: 'Заявки' };
@@ -23,27 +25,18 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
   if (sp.dir === 'sales') redirect('/crm/sales');
   if (sp.dir === 'service') redirect('/crm/service-desk');
   if (!can(user, 'leads.rental')) redirect(homePath(user));
-  const dirs: Direction[] = ['rental'];
   const dir: Direction = 'rental';
   const status = sp.status ?? 'open';
-  const [leads, users, counts] = await Promise.all([
+  const [leads, users, tabs] = await Promise.all([
     db.lead.findMany({ where: { direction: dir, ...(status === 'open' ? { status: { in: ['new', 'in_progress'] } } : status === 'all' ? {} : { status }) }, orderBy: { createdAt: 'desc' }, take: 200 }),
     usersById(),
-    db.lead.groupBy({ by: ['direction'], where: { status: 'new', direction: { in: dirs } }, _count: true }),
+    leadTabs(user),
   ]);
   const now = Date.now();
 
   return (
     <>
-      <div className="toolbar">
-        <h1>Заявки</h1>
-        <nav className="seg" aria-label="Направление">
-          {dirs.map((d) => {
-            const n = counts.find((c) => c.direction === d)?._count;
-            return <Link key={d} href={`/crm/leads?dir=${d}`} aria-current={d === dir ? 'page' : undefined}>{DIRECTION_LABEL[d]}{n ? ` · ${n}` : ''}</Link>;
-          })}
-        </nav>
-      </div>
+      <SectionTabs title="Заявки" tabs={tabs} current="/crm/leads" />
       <nav className="wrap-row" style={{ gap: 8 }}>
         {[['open', 'Открытые'], ['converted', 'С заказом'], ['rejected', 'Отклонённые'], ['spam', 'Спам'], ['all', 'Все']].map(([k, l]) => <Link key={k} className={`chip${status === k ? ' on' : ''}`} href={`/crm/leads?dir=${dir}&status=${k}`}>{l}</Link>)}
       </nav>

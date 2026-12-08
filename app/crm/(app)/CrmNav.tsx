@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-type Item = { href: string; label: string; count?: number };
+/** also — другие страницы того же раздела (вкладки), на которых пункт подсвечен. */
+type Item = { href: string; label: string; count?: number; also?: string[] };
 export type NavEntry = Item | { label: string; items: Item[] };
 
 const isActive = (path: string, href: string) => (href === '/crm' ? path === '/crm' : path === href || path.startsWith(href + '/'));
@@ -34,7 +35,7 @@ export function CrmNav({ nav }: { nav: NavEntry[] }) {
   };
 
   const link = (i: Item, nested = false) => (
-    <Link key={i.href} href={i.href} aria-current={isActive(path, i.href) ? 'page' : undefined} className={nested ? 'nested' : undefined}>
+    <Link key={i.href} href={i.href} aria-current={[i.href, ...(i.also ?? [])].some((h) => isActive(path, h)) ? 'page' : undefined} className={nested ? 'nested' : undefined}>
       {i.label}
       {i.count ? <span className="count">{i.count}</span> : null}
     </Link>

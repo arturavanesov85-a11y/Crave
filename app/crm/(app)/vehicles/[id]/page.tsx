@@ -25,6 +25,7 @@ import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
 import { rentalYandexProblem } from '@/lib/yandex-offers';
 import { rentAvitoAction } from '../../../avito-rental-actions';
 import { RentCarDialog } from '../../avito/RentCarDialog';
+import { CardTabs } from '@/components/crm/CardTabs';
 
 export const metadata = { title: 'Автомобиль' };
 
@@ -66,6 +67,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
   const money = can(user, 'finance.result')
     ? await db.ledgerEntry.findMany({ where: { vehicleId: id } })
     : null;
+  const expiring = v.documents.filter((d) => d.validUntil && d.validUntil < new Date(now.getTime() + 30 * 86400000)).length;
   const income = money?.filter((e) => e.kind.startsWith('charge.')).reduce((s, e) => s + e.amount, 0) ?? 0;
   const expenses = money?.filter((e) => e.kind === 'expense.vehicle').reduce((s, e) => s + e.amount, 0) ?? 0;
 
@@ -92,8 +94,8 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
         ) : null}
       </div>
 
-      <div className="cols">
-        <div className="main stack">
+      <CardTabs tabs={[
+        { id: 'main', label: 'Основное', content: <>
           <section className="card pad stack">
             <div className="row"><h2>Фото на сайте · {photos.length}</h2>{v.isPublished ? <a className="small" href={`/avtopark/${v.slug}`} target="_blank" rel="noreferrer">Открыть на сайте</a> : <span className="muted small">не показывается на сайте</span>}</div>
             {photos.length ? (
@@ -110,7 +112,6 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
               </ActionForm>
             ) : null}
           </section>
-
           <section className="card pad stack">
             <h2>Автомобиль</h2>
             {fw ? (
@@ -119,7 +120,6 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
               </ActionForm>
             ) : <p className="muted small">{v.year} · {BODY_LABEL[v.bodyType] ?? v.bodyType} · {v.powerHp} л.с. · {v.mileageKm.toLocaleString('ru-RU')} км</p>}
           </section>
-
           <section className="card pad stack">
             <h2>Требования к водителю</h2>
             {fw ? (
@@ -132,34 +132,8 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
             ) : <p>{rulesText(v)}</p>}
             <p className="muted small">Показываются на странице машины, уходят на Авито и в Яндекс. По ним же проверяется клиент в заказе.</p>
           </section>
-
-          {avito ? (
-            <AvitoSection
-              carId={id} live={avito.set.on} onSite={onSite} problems={avito.problems} since={avito.set.since ? fmtDateTime(new Date(avito.set.since)) : null} avitoId={avito.set.avitoId} canWrite={fw} action={rentAvitoAction} preview={await rentPreview(avito.v, avito.set, rental.terms)}
-              tag={avitoPlatform({ sent: avito.set.on, problems: avito.problems, ad: findAd(await avitoAds('rental'), `rent-${id}`, avito.set.avitoId), avitoId: avito.set.avitoId })}
-              about="Аккаунт проката, раздел «Аренда авто». Цена, залог и пробег берутся из тарифа, фото — из этой карточки. Модификация по каталогу Авито и описание — в «Настроить»."
-            >
-              <RentCarDialog id={id} title={v.title} year={v.year} set={avito.set} classes={CAR_CLASS} extras={EXTRA} />
-            </AvitoSection>
-          ) : null}
-          <YandexSection kind="rental" id={id} on={v.yandex} problem={await rentalYandexProblem(id)} onSite={onSite} canWrite={fw} />
-
-          <section className="card pad stack">
-            <h2>Занятость</h2>
-            {occ.length ? (
-              <ul className="list">
-                {occ.map((o) => (
-                  <li key={o.id}>
-                    <span style={{ flex: '0 0 260px' }}>{fmtDateTime(o.startsAt)} — {fmtDateTime(o.endsAt)}</span>
-                    <span className="tag">{KIND_LABEL[o.kind]}</span>
-                    <span className="grow">{o.order ? <Link href={`/crm/orders/${o.orderId}`}>{o.order.number}</Link> : o.note}</span>
-                    {fw && !o.orderId ? <ActionForm action={releaseBlockAction} hidden={{ occupancyId: o.id }} submit="Снять" variant="quiet" /> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="muted">Свободен</p>}
-          </section>
-
+        </> },
+        { id: 'tariff', label: 'Тариф и площадки', content: <>
           <section className="card pad stack">
             <div className="row"><h2>Тариф</h2>{can(user, 'tariff.edit') ? (
               <ActionDialog label="Изменить тариф" title="Ставки за сутки" action={tariffAction} submit="Сохранить" hidden={{ vehicleId: id }} description="Создаётся новая версия тарифа. Согласованные заказы сохраняют свой снимок и не пересчитываются.">
@@ -196,7 +170,38 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
             ) : <p className="warn">Тариф не задан — машина не показывается на сайте.</p>}
             {v.tariffs.length > 1 ? <details><summary className="small muted">История тарифов ({v.tariffs.length - 1})</summary>{v.tariffs.filter((t) => t.status !== 'active').map((t) => <div key={t.id} className="small muted">с {fmtDate(t.validFrom)}: {json<Tier[]>(t.tiers, []).map((x) => rub(x.dailyRate)).join(' / ')}</div>)}</details> : null}
           </section>
-
+          {avito ? (
+            <AvitoSection
+              carId={id} live={avito.set.on} onSite={onSite} problems={avito.problems} since={avito.set.since ? fmtDateTime(new Date(avito.set.since)) : null} avitoId={avito.set.avitoId} canWrite={fw} action={rentAvitoAction} preview={await rentPreview(avito.v, avito.set, rental.terms)}
+              tag={avitoPlatform({ sent: avito.set.on, problems: avito.problems, ad: findAd(await avitoAds('rental'), `rent-${id}`, avito.set.avitoId), avitoId: avito.set.avitoId })}
+              about="Аккаунт проката, раздел «Аренда авто». Цена, залог и пробег берутся из тарифа, фото — из этой карточки. Модификация по каталогу Авито и описание — в «Настроить»."
+            >
+              <RentCarDialog id={id} title={v.title} year={v.year} set={avito.set} classes={CAR_CLASS} extras={EXTRA} />
+            </AvitoSection>
+          ) : null}
+          <YandexSection kind="rental" id={id} on={v.yandex} problem={await rentalYandexProblem(id)} onSite={onSite} canWrite={fw} />
+        </> },
+        { id: 'history', label: 'Занятость и история', content: <>
+          <section className="card pad stack">
+            <h2>Занятость</h2>
+            {occ.length ? (
+              <ul className="list">
+                {occ.map((o) => (
+                  <li key={o.id}>
+                    <span style={{ flex: '0 0 260px' }}>{fmtDateTime(o.startsAt)} — {fmtDateTime(o.endsAt)}</span>
+                    <span className="tag">{KIND_LABEL[o.kind]}</span>
+                    <span className="grow">{o.order ? <Link href={`/crm/orders/${o.orderId}`}>{o.order.number}</Link> : o.note}</span>
+                    {fw && !o.orderId ? <ActionForm action={releaseBlockAction} hidden={{ occupancyId: o.id }} submit="Снять" variant="quiet" /> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted">Свободен</p>}
+          </section>
+          <section className="card pad stack">
+            <h2>История аренды</h2>
+            <ul className="list">{v.orders.map((o) => <li key={o.id}><Link href={`/crm/orders/${o.id}`}>{o.number}</Link><span className="text-2 grow">{o.customer.fullName}</span><span className="small">{fmtDateTime(o.pickupAt)} — {fmtDateTime(o.returnAt)}</span><span className="tag">{STATUS_LABEL[o.status]}</span></li>)}</ul>
+            {!v.orders.length ? <p className="muted">Заказов нет</p> : null}
+          </section>
           <section className="card pad stack">
             <h2>Повреждения</h2>
             {v.damages.length ? (
@@ -209,41 +214,35 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
               ))}</ul>
             ) : <p className="muted">Не зафиксированы</p>}
           </section>
-
-          <section className="card pad stack">
-            <h2>История аренды</h2>
-            <ul className="list">{v.orders.map((o) => <li key={o.id}><Link href={`/crm/orders/${o.id}`}>{o.number}</Link><span className="text-2 grow">{o.customer.fullName}</span><span className="small">{fmtDateTime(o.pickupAt)} — {fmtDateTime(o.returnAt)}</span><span className="tag">{STATUS_LABEL[o.status]}</span></li>)}</ul>
-            {!v.orders.length ? <p className="muted">Заказов нет</p> : null}
-          </section>
-        </div>
-
-        <aside className="aside">
-          <section className="card pad stack">
-            <h2>Обслуживание и сайт</h2>
-            <ActionForm action={vehicleUpdateAction} hidden={{ vehicleId: id }} submit="Сохранить" variant="quiet" className="stack" style={{ gap: 10 }}>
-              <fieldset disabled={!fw} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <label className="field">Следующее ТО, км<input className="input" name="nextServiceKm" type="number" defaultValue={v.nextServiceKm ?? ''} /></label>
-                <label className="field">Следующее ТО, дата<input className="input" name="nextServiceAt" type="date" defaultValue={v.nextServiceAt ? toLocalInput(v.nextServiceAt).slice(0, 10) : ''} /></label>
-                <label className="check"><input type="checkbox" name="isPublished" defaultChecked={v.isPublished} />Показывать на сайте</label>
-              </fieldset>
-            </ActionForm>
-          </section>
-
-          <section className="card pad stack">
-            <div className="row"><h2>Сроки документов</h2>{fw ? (
-              <ActionDialog label="Добавить" title="Документ автомобиля" action={vehicleDocAction} submit="Добавить" hidden={{ vehicleId: id }}>
-                <label className="field">Вид<select className="input" name="kind">{Object.entries(DOC_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-                <label className="field">Название<input className="input" name="title" required /></label>
-                <label className="field">Действует до<input className="input" type="date" name="validUntil" /></label>
-              </ActionDialog>
-            ) : null}</div>
-            {v.documents.length ? v.documents.map((d) => (
-              <div key={d.id} className="row small"><span>{d.title} <span className="muted">· {DOC_KIND[d.kind]}</span></span><span className={d.validUntil && d.validUntil < new Date(now.getTime() + 30 * 86400000) ? 'warn' : 'muted'}>{d.validUntil ? `до ${fmtDate(d.validUntil)}` : 'бессрочно'}</span></div>
-            )) : <p className="muted small">Не добавлены</p>}
-          </section>
-
+        </> },
+        { id: 'service', label: 'Обслуживание и документы', badge: expiring, content: <>
+          <div className="card-pair">
+            <section className="card pad stack">
+              <h2>Обслуживание и сайт</h2>
+              <ActionForm action={vehicleUpdateAction} hidden={{ vehicleId: id }} submit="Сохранить" variant="quiet" className="stack" style={{ gap: 10 }}>
+                <fieldset disabled={!fw} style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <label className="field">Следующее ТО, км<input className="input" name="nextServiceKm" type="number" defaultValue={v.nextServiceKm ?? ''} /></label>
+                  <label className="field">Следующее ТО, дата<input className="input" name="nextServiceAt" type="date" defaultValue={v.nextServiceAt ? toLocalInput(v.nextServiceAt).slice(0, 10) : ''} /></label>
+                  <label className="check"><input type="checkbox" name="isPublished" defaultChecked={v.isPublished} />Показывать на сайте</label>
+                </fieldset>
+              </ActionForm>
+            </section>
+            <section className="card pad stack">
+              <div className="row"><h2>Сроки документов</h2>{fw ? (
+                <ActionDialog label="Добавить" title="Документ автомобиля" action={vehicleDocAction} submit="Добавить" hidden={{ vehicleId: id }}>
+                  <label className="field">Вид<select className="input" name="kind">{Object.entries(DOC_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+                  <label className="field">Название<input className="input" name="title" required /></label>
+                  <label className="field">Действует до<input className="input" type="date" name="validUntil" /></label>
+                </ActionDialog>
+              ) : null}</div>
+              {v.documents.length ? v.documents.map((d) => (
+                <div key={d.id} className="row small"><span>{d.title} <span className="muted">· {DOC_KIND[d.kind]}</span></span><span className={d.validUntil && d.validUntil < new Date(now.getTime() + 30 * 86400000) ? 'warn' : 'muted'}>{d.validUntil ? `до ${fmtDate(d.validUntil)}` : 'бессрочно'}</span></div>
+              )) : <p className="muted small">Не добавлены</p>}
+            </section>
+          </div>
           <CarFiles carType="vehicle" carId={id} canWrite={fw} />
-
+        </> },
+        ...(money ? [{ id: 'money', label: 'Деньги', content: <>
           {money ? (
             <section className="card pad stack" style={{ gap: 8 }}>
               <h2>Доходы и расходы</h2>
@@ -261,8 +260,8 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
               ) : null}
             </section>
           ) : null}
-        </aside>
-      </div>
+        </> }] : []),
+      ]} />
     </>
   );
 }

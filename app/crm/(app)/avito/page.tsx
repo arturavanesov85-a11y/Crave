@@ -6,6 +6,8 @@ import { adFromCar, avitoProblems } from '@/lib/avito';
 import { CAR_CLASS, DEPOSIT_PAY, EXTRA, HALF_HOURS, INSURANCE, rentalAvito } from '@/lib/avito-rental';
 import { ActionDialog } from '@/components/crm/ActionForm';
 import { CopyLink } from '@/components/crm/CopyLink';
+import { SectionTabs } from '@/components/crm/SectionTabs';
+import { platformTabs } from '@/lib/crm-sections';
 import { db } from '@/lib/db';
 import { yandexAccess } from '@/lib/permissions';
 import { SALE_STATUS } from '@/lib/sales';
@@ -30,7 +32,7 @@ export default async function AvitoPage() {
   const url = (site: string, path: string) => `${site.startsWith('http') ? site.replace(/\/$/, '') : origin}${path}${key ? `?key=${encodeURIComponent(key)}` : ''}`;
   return (
     <>
-      <div className="toolbar"><h1>Авито</h1></div>
+      <SectionTabs title="Площадки" tabs={platformTabs(user)} current="/crm/avito" />
       {access !== 'rental' ? <Salon url={url(DIRECTION_URLS.sales, '/api/avito/feed')} /> : null}
       {access !== 'sale' ? <Rental url={url(DIRECTION_URLS.rental, '/api/avito/rental')} /> : null}
     </>
