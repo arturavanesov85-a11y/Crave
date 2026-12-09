@@ -29,8 +29,26 @@ async function load(acc: AvitoAccount): Promise<Ads> {
       }
     }
   } catch { /* без отчёта остаются статусы по номерам объявлений */ }
+  // «Последняя успешная» загрузка у Авито бывает не самой свежей: объявления, созданные позже
+  // (например, «Выложить как новое»), в отчёте ещё нет. Про такие спрашиваем Авито напрямую —
+  // один раз на объявление: ответ запоминаем, повторно не спрашиваем.
+  const memo = (asked[acc] ??= new Map());
+  const known = new Set(byAd.values());
+  const fresh = [...byId.keys()].filter((id) => !known.has(id) && !memo.has(id));
+  try {
+    for (let i = 0; i < fresh.length; i += 50) {
+      const part = fresh.slice(i, i + 50);
+      const r = await avitoApi<{ items: { ad_id: string; avito_id: number }[] }>(`/autoload/v2/items/ad_ids?query=${part.join(',')}`, undefined, acc);
+      for (const id of part) memo.set(id, null); // объявление выложено вручную — не из файла
+      for (const x of r.items ?? []) if (x.ad_id && x.avito_id) memo.set(String(x.avito_id), x.ad_id);
+    }
+  } catch { /* спросим при следующем обновлении */ }
+  for (const [avitoId, adId] of memo) if (adId && byId.has(avitoId)) byAd.set(adId, avitoId);
   return { byId, byAd };
 }
+
+/** номер объявления → наш Id из файла (null — не из файла); спрашиваем у Авито один раз */
+const asked: Partial<Record<AvitoAccount, Map<string, string | null>>> = {};
 
 const cache: Partial<Record<AvitoAccount, { at: number; data: Ads | null; job: Promise<void> | null }>> = {};
 
