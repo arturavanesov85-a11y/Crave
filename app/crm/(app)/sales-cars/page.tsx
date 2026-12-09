@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import type { Platform } from '@/components/crm/PlatformTags';
-import { adFromCar, avitoExtra, avitoProblems } from '@/lib/avito';
+import { adFromCar, avitoExtra, avitoProblems, saleAdId } from '@/lib/avito';
 import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
 import { saleYandexProblem, yandexPlatform } from '@/lib/yandex';
 import { db, json } from '@/lib/db';
@@ -27,7 +27,7 @@ export default async function SaleCars() {
     const platforms: Platform[] = [];
     if (c.supply === 'stock' && ['published', 'reserved'].includes(c.status)) platforms.push({ name: 'Сайт', title: 'Открыть на сайте автосалона', href: `${DIRECTION_URLS.sales.replace(/\/$/, '')}/${c.slug}` });
     const sent = c.avitoStatus === 'live', sold = c.status === 'sold', avitoId = avitoExtra(c).avitoId;
-    const avito = avitoPlatform({ sent, sold, problems: sent && !sold ? await avitoProblems(c, adFromCar(c)) : [], ad: findAd(ads, `crave-${c.id}`, avitoId), avitoId });
+    const avito = avitoPlatform({ sent, sold, problems: sent && !sold ? await avitoProblems(c, adFromCar(c)) : [], ad: findAd(ads, saleAdId(c), avitoId), avitoId });
     const yandex = sold ? null : yandexPlatform(c.yandex, saleYandexProblem(c));
     platforms.push(...[avito, yandex].filter((p) => p !== null));
     return {

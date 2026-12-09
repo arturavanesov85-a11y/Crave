@@ -7,11 +7,12 @@ type Action = (prev: { error?: string; ok?: string } | undefined, fd: FormData) 
 
 type Props = {
   carId: string; live: boolean; sold?: boolean; onSite: boolean; problems: string[]; since: string | null; avitoId: string; tag: Platform | null; about: string; action: Action; canWrite?: boolean;
+  renew?: boolean; // кнопка «Выложить как новое объявление» (салон)
   preview?: string; // текст объявления целиком
   children?: React.ReactNode; // «Настроить» у проката
 };
 
-export function AvitoSection({ carId, live, sold = false, onSite, problems, since, avitoId, tag, about, action, canWrite = true, preview, children }: Props) {
+export function AvitoSection({ carId, live, sold = false, onSite, problems, since, avitoId, tag, about, action, canWrite = true, renew = false, preview, children }: Props) {
   return (
     <section className="card pad stack" style={{ gap: 8 }}>
       <div className="wrap-row" style={{ gap: 8, alignItems: 'center' }}>
@@ -41,6 +42,13 @@ export function AvitoSection({ carId, live, sold = false, onSite, problems, sinc
               <label className="field" style={{ flex: 1, minWidth: 200 }}>Номер объявления (цифры в конце ссылки)<input className="input" name="avitoId" defaultValue={avitoId} inputMode="numeric" placeholder="8546030713" /></label>
             </ActionForm>
           </details>
+          {renew ? (
+            <details>
+              <summary className="small muted" style={{ cursor: 'pointer' }}>Объявление удалили или заблокировали на Авито?</summary>
+              <p className="small" style={{ marginTop: 6 }}>Авито узнаёт объявление по номеру карточки, поэтому после удаления то же объявление не вернётся, даже со сменой VIN. Кнопка даёт карточке новый номер для Авито: при ближайшей автозагрузке появится новое объявление с фото, ценой и описанием из карточки.</p>
+              <ActionForm action={action} hidden={{ id: carId, intent: 'renew' }} submit="Выложить как новое объявление" variant="quiet" confirm="Выложить как новое объявление? Связь со старым объявлением на Авито пропадёт, новое займёт место в пакете тарифа." />
+            </details>
+          ) : null}
           {problems.length && !live ? <p className="warn small">Чтобы отправить: {problems.join('; ')}.</p> : null}
           <div className="wrap-row" style={{ gap: 8, alignItems: 'flex-start' }}>
             {children}

@@ -10,7 +10,7 @@ import { ActionForm } from '@/components/crm/ActionForm';
 import { PhotoSorter } from '@/components/crm/PhotoSorter';
 import { PhotoInput } from '@/components/crm/PhotoInput';
 import { saleCarAvitoAction, saleCarDeleteAction, saleCarPhotoAction } from '../../../sales-actions';
-import { adFromCar, avitoExtra, avitoProblems } from '@/lib/avito';
+import { adFromCar, avitoExtra, avitoProblems, saleAdId } from '@/lib/avito';
 import { AvitoSection } from '@/components/crm/AvitoSection';
 import { YandexSection } from '@/components/crm/YandexSection';
 import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
@@ -31,7 +31,7 @@ export default async function EditSaleCar({ params }: { params: Promise<{ id: st
   const problems = await avitoProblems(car, adFromCar(car));
   const live = car.avitoStatus === 'live', sold = car.status === 'sold';
   const avitoId = avitoExtra(car).avitoId ?? '';
-  const tag = avitoPlatform({ sent: live, sold, problems, ad: findAd(await avitoAds('sales'), `crave-${car.id}`, avitoId), avitoId });
+  const tag = avitoPlatform({ sent: live, sold, problems, ad: findAd(await avitoAds('sales'), saleAdId(car), avitoId), avitoId });
   if (!onSite && !live) problems.unshift('машина не опубликована на сайте');
 
   return (
@@ -67,7 +67,7 @@ export default async function EditSaleCar({ params }: { params: Promise<{ id: st
 
       <SaleCarForm car={car} />
 
-      <AvitoSection carId={car.id} live={live} sold={sold} onSite={onSite} problems={problems} since={car.avitoSince ? fmtDateTime(car.avitoSince) : null} avitoId={avitoId} tag={tag} about="Объявление берётся из этой карточки: модификация по каталогу Авито, цена, описание и фото. Характеристики на Авито — из каталога; тюнинг пишите в описании." action={saleCarAvitoAction} />
+      <AvitoSection carId={car.id} live={live} sold={sold} onSite={onSite} problems={problems} since={car.avitoSince ? fmtDateTime(car.avitoSince) : null} avitoId={avitoId} renew tag={tag} about="Объявление берётся из этой карточки: модификация по каталогу Авито, цена, описание и фото. Характеристики на Авито — из каталога; тюнинг пишите в описании." action={saleCarAvitoAction} />
       {sold ? null : <YandexSection kind="sale" id={car.id} on={car.yandex} problem={saleYandexProblem(car)} onSite={onSite} />}
 
       <section className="card pad stack" style={{ gap: 8 }}>

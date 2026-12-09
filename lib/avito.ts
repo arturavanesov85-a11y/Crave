@@ -69,10 +69,16 @@ type Car = { id: string; make: string; model: string; year: number; mileageKm: n
 /** Поля каталога Авито, которые хранятся у машины рядом с обычными (марка и модель — общие). */
 // avitoId — номер объявления, которое уже размещено на Авито вручную: с ним автозагрузка
 // подхватывает и обновляет это объявление, а не создаёт второе.
-export type AvitoExtra = { generation: string; modification: string; complectation: string; owners: string; accident: string; wheel: string; avitoId?: string };
+export type AvitoExtra = { generation: string; modification: string; complectation: string; owners: string; accident: string; wheel: string; avitoId?: string; /** сколько раз объявление выкладывали заново (новый Id в файле) */ rev?: number };
 export const emptyExtra = (): AvitoExtra => ({ generation: '', modification: '', complectation: '', owners: '', accident: 'Не битый', wheel: 'Левый' });
 export function avitoExtra(car: { avito: string | null }): AvitoExtra {
   try { return { ...emptyExtra(), ...(car.avito ? JSON.parse(car.avito) : {}) }; } catch { return emptyExtra(); }
+}
+
+/** Id объявления машины салона в файле автозагрузки; после «Выложить как новое» — с номером версии. */
+export function saleAdId(car: { id: string; avito: string | null }) {
+  const rev = avitoExtra(car).rev;
+  return rev ? `crave-${car.id}-${rev}` : `crave-${car.id}`;
 }
 
 /** Объявление Авито из карточки машины: одна карточка — и сайт, и Авито. */
@@ -118,7 +124,7 @@ const cdata = (s: string) => `<![CDATA[${s.replace(/]]>/g, ']]]]><![CDATA[>')}]]
 const tag = (k: string, v: string | number | null | undefined) => (v === null || v === undefined || v === '' ? '' : `<${k}>${esc(v)}</${k}>`);
 
 /** Один элемент <Ad> файла автозагрузки. photoUrl — абсолютный адрес JPEG для каждого фото. */
-export async function avitoAdXml(car: Pick<Car, 'id' | 'year' | 'mileageKm' | 'vin' | 'price' | 'description' | 'photos' | 'equipment'> & { plate?: string | null }, ad: AvitoAd, photoUrl: (p: string) => string) {
+export async function avitoAdXml(car: Pick<Car, 'id' | 'avito' | 'year' | 'mileageKm' | 'vin' | 'price' | 'description' | 'photos' | 'equipment'> & { plate?: string | null }, ad: AvitoAd, photoUrl: (p: string) => string) {
   const mod = await findModification(ad.make, ad.model, ad.generation, ad.modification);
   if (!mod) return '';
   const price = ad.price ?? (car.price ? Math.round(car.price / 100) : 0);
@@ -126,7 +132,7 @@ export async function avitoAdXml(car: Pick<Car, 'id' | 'year' | 'mileageKm' | 'v
   const html = avitoDescription(ad.description || car.description || '', car.equipment);
   return [
     '<Ad>',
-    tag('Id', `crave-${car.id}`),
+    tag('Id', saleAdId(car)),
     tag('AvitoId', ad.avitoId),
     tag('ListingFee', 'Package'),
     tag('ContactMethod', 'По телефону и в сообщениях'),

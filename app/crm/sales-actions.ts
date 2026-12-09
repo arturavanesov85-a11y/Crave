@@ -81,6 +81,7 @@ export async function saleCarSaveAction(_: ActionState, fd: FormData): Promise<A
       owners: str(fd, 'owners'), accident: str(fd, 'accident') || 'Не битый', wheel: str(fd, 'wheel') || 'Левый',
       // номер объявления на Авито задаётся в блоке «Авито», форма карточки его не трогает
       avitoId: existing ? (JSON.parse(existing.avito || '{}') as { avitoId?: string }).avitoId : undefined,
+      rev: existing ? (JSON.parse(existing.avito || '{}') as { rev?: number }).rev : undefined,
     };
     if (extra.modification && !(await findModification(make, model, extra.generation, extra.modification))) throw new Error('Такой модификации нет в каталоге Авито — выберите марку, модель, поколение и модификацию из списков');
     const data = {
@@ -320,6 +321,14 @@ export async function saleCarAvitoAction(_: ActionState, fd: FormData): Promise<
       await db.saleCar.update({ where: { id: car.id }, data: { avito: JSON.stringify({ ...cur, avitoId: avitoId || undefined }) } });
       await audit(db, user.id, 'salecar.avito', 'salecar', car.id, { avitoId });
       return avitoId ? `Связано с объявлением №${avitoId}` : 'Связь с объявлением убрана';
+    }
+    if (str(fd, 'intent') === 'renew') {
+      // Старое объявление удалено или заблокировано на Авито: новый Id в файле — Авито создаст новое объявление.
+      const cur = JSON.parse(car.avito || '{}');
+      const rev = (Number(cur.rev) || 0) + 1;
+      await db.saleCar.update({ where: { id: car.id }, data: { avito: JSON.stringify({ ...cur, avitoId: undefined, rev }) } });
+      await audit(db, user.id, 'salecar.avito', 'salecar', car.id, { renew: rev, oldAvitoId: cur.avitoId });
+      return car.avitoStatus === 'live' ? 'Готово: при ближайшей автозагрузке на Авито появится новое объявление' : 'Готово: после «Отправить на Авито» появится новое объявление';
     }
     if (str(fd, 'intent') === 'unpublish') {
       await db.saleCar.update({ where: { id: car.id }, data: { avitoStatus: 'draft', avitoSince: null } });
