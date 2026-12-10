@@ -82,6 +82,8 @@ export async function saleCarSaveAction(_: ActionState, fd: FormData): Promise<A
       // номер объявления на Авито задаётся в блоке «Авито», форма карточки его не трогает
       avitoId: existing ? (JSON.parse(existing.avito || '{}') as { avitoId?: string }).avitoId : undefined,
       rev: existing ? (JSON.parse(existing.avito || '{}') as { rev?: number }).rev : undefined,
+      // Авто.ру: в фиде ли машина и ручной выбор модификации; сменили модификацию Авито — выбор сбрасываем
+      autoru: existing ? autoruKeep(existing.avito, str(fd, 'modification'), str(fd, 'generation')) : undefined,
     };
     if (extra.modification && !(await findModification(make, model, extra.generation, extra.modification))) throw new Error('Такой модификации нет в каталоге Авито — выберите марку, модель, поколение и модификацию из списков');
     const data = {
@@ -304,6 +306,44 @@ export async function siteTextsAction(_: ActionState, fd: FormData): Promise<Act
     }
     if (changed.length) await audit(db, user.id, 'site.texts', 'site', 'auto', { fields: changed });
     return changed.length ? 'Сохранено — изменения уже на сайте' : 'Изменений нет';
+  });
+}
+
+function autoruKeep(old: string | null, modification: string, generation: string) {
+  const o = JSON.parse(old || '{}') as { modification?: string; generation?: string; autoru?: { on?: boolean; since?: string; pick?: string } };
+  if (!o.autoru) return undefined;
+  return o.modification === modification && o.generation === generation ? o.autoru : { ...o.autoru, pick: undefined };
+}
+
+/** Блок «Авто.ру» в карточке машины: publish / unpublish — в фид и из фида, pick — выбрать модификацию Авто.ру. */
+export async function saleCarAutoruAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const user = await guard();
+    const { autoruMatch, autoruProblems, autoruSet } = await import('@/lib/autoru');
+    const car = await db.saleCar.findUnique({ where: { id: str(fd, 'id') } });
+    if (!car) throw new Error('Автомобиль не найден');
+    const cur = JSON.parse(car.avito || '{}');
+    const set = autoruSet(car);
+    const save = (autoru: typeof set) => db.saleCar.update({ where: { id: car.id }, data: { avito: JSON.stringify({ ...cur, autoru }) } });
+    const intent = str(fd, 'intent');
+    if (intent === 'pick') {
+      const pick = str(fd, 'pick');
+      const match = await autoruMatch(car);
+      if (pick && !match.candidates.some((c) => c.techParamId === pick)) throw new Error('Эта модификация не подходит к машине — выберите из списка');
+      await save({ ...set, pick: pick || undefined });
+      await audit(db, user.id, 'salecar.autoru', 'salecar', car.id, { pick });
+      return pick ? 'Модификация Авто.ру выбрана' : 'Вернули автоподбор';
+    }
+    if (intent === 'unpublish') {
+      await save({ ...set, on: false, since: undefined });
+      await audit(db, user.id, 'salecar.autoru', 'salecar', car.id, { on: false });
+      return 'Убрано из файла для Авто.ру — объявление снимется при следующем обновлении';
+    }
+    const problems = autoruProblems(car, await autoruMatch(car));
+    if (problems.length) throw new Error(`На Авто.ру пока нельзя: ${problems.join('; ')}`);
+    await save({ ...set, on: true, since: new Date().toISOString() });
+    await audit(db, user.id, 'salecar.autoru', 'salecar', car.id, { on: true });
+    return 'Отправлено: объявление появится на Авто.ру при ближайшем обновлении файла (обычно в течение часа)';
   });
 }
 

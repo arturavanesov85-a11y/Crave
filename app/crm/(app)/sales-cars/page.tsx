@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import type { Platform } from '@/components/crm/PlatformTags';
 import { adFromCar, avitoExtra, avitoProblems, saleAdId } from '@/lib/avito';
+import { autoruMatch, autoruProblems, autoruSet } from '@/lib/autoru';
+import { autoruPlatform } from '@/components/crm/AutoruSection';
 import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
 import { saleYandexProblem, yandexPlatform } from '@/lib/yandex';
 import { db, json } from '@/lib/db';
@@ -29,7 +31,9 @@ export default async function SaleCars() {
     const sent = c.avitoStatus === 'live', sold = c.status === 'sold', avitoId = avitoExtra(c).avitoId;
     const avito = avitoPlatform({ sent, sold, problems: sent && !sold ? await avitoProblems(c, adFromCar(c)) : [], ad: findAd(ads, saleAdId(c), avitoId), avitoId });
     const yandex = sold ? null : yandexPlatform(c.yandex, saleYandexProblem(c));
-    platforms.push(...[avito, yandex].filter((p) => p !== null));
+    const aSet = autoruSet(c);
+    const autoru = sold || !aSet.on ? null : autoruPlatform(aSet, autoruProblems(c, await autoruMatch(c)));
+    platforms.push(...[avito, autoru, yandex].filter((p) => p !== null));
     return {
       id: c.id,
       title: c.title,

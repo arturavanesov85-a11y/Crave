@@ -1,7 +1,7 @@
 // Где размещена машина — одинаковые пометки в списках и карточках проката и салона.
-export type Platform = { name: 'Сайт' | 'Авито' | 'Яндекс'; label?: string; title: string; href?: string; bad?: boolean };
+export type Platform = { name: 'Сайт' | 'Авито' | 'Яндекс' | 'Авто.ру'; label?: string; title: string; href?: string; bad?: boolean };
 
-const CLS = { Сайт: 'ok', Авито: 'avito-tag', Яндекс: 'yandex-tag' };
+const CLS = { Сайт: 'ok', Авито: 'avito-tag', Яндекс: 'yandex-tag', 'Авто.ру': 'autoru-tag' };
 
 export function PlatformTags({ list, empty = 'нигде' }: { list: Platform[]; empty?: string }) {
   if (!list.length) return <span className="muted small">{empty}</span>;

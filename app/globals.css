@@ -301,6 +301,7 @@ tr.row-dragging { opacity: .55; background: var(--surface-2, rgba(200, 169, 106,
 /* Пометка «Авито» у машин, отправленных в автозагрузку */
 .tag.avito-tag { background: #00aaff1f; color: #3ab4ff; border-color: #00aaff55; }
 .tag.yandex-tag { background: #fc3f1d1f; color: #ff7a5f; border-color: #fc3f1d55; }
+.tag.autoru-tag { background: #db37371f; color: #ff6b6b; border-color: #db373755; }
 
 /* Вкладки карточки машины */
 .card-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
