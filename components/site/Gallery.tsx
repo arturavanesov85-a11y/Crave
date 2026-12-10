@@ -21,7 +21,7 @@ export function Gallery({ title, photos }: { title: string; photos: string[] }) 
           touch.current = null;
         }}
       >
-        <CarPhoto title={`${title}, фото ${i + 1} из ${photos.length}`} src={photos[i]} rounded eager />
+        <CarPhoto title={`${title}, фото ${i + 1} из ${photos.length}`} src={photos[i]} rounded eager full />
         {photos.length > 1 ? (
           <>
             <button type="button" aria-label="Предыдущее фото" onClick={() => go(-1)} style={{ ...arrow, left: 12 }}>‹</button>

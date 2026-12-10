@@ -18,6 +18,11 @@ const config: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   // Эти пакеты читают свои файлы с диска (декодер HEIC, шрифты PDF, Excel) — грузятся из node_modules как есть.
   serverExternalPackages: ['heic-decode', 'libheif-js', 'pdfkit', 'exceljs'],
+  // Логотип и фото с сайта лежат в public и по умолчанию не кешируются браузером (max-age=0):
+  // при каждом заходе они скачивались заново. Имена этих файлов меняются редко — неделя в кеше.
+  async headers() {
+    return ['/brand/:path*', '/cars/:path*'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }] }));
+  },
   async redirects() {
     return [
       { source: '/prajs', destination: '/ceny', permanent: true },

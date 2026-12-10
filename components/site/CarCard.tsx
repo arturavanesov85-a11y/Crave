@@ -5,11 +5,16 @@ import type { PublicVehicle } from '@/lib/catalog';
 import { daysWord } from '@/lib/dates';
 import { DRIVER_MIN_HOURS } from '@/lib/pricing';
 
-export function CarPhoto({ title, src, label = '3/4 спереди', rounded, eager }: { title: string; src?: string | null; label?: string; rounded?: boolean; eager?: boolean }) {
+/** Уменьшенная копия фото (/api/thumb) — для фото с сайта и из CRM; чужие адреса не трогаем. */
+const thumb = (src: string, w: number) => (/^\/(cars|media)\/.+\.(webp|jpe?g|png)$/i.test(src) ? `/api/thumb/${w}${src}` : null);
+
+export function CarPhoto({ title, src, label = '3/4 спереди', rounded, eager, full }: { title: string; src?: string | null; label?: string; rounded?: boolean; eager?: boolean; /** оригинал без уменьшения (галерея на странице машины) */ full?: boolean }) {
   if (src) {
+    // Телефону хватает 800 px, планшету и компьютеру — 1200 px; оригинал — только если экран ещё плотнее.
+    const t = full ? null : thumb(src, 800);
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt={title} loading={eager ? 'eager' : 'lazy'} decoding="async" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: rounded ? 16 : undefined, background: 'var(--surface-2)' }} />
+      <img src={t ?? src} srcSet={t ? `${t} 800w, ${thumb(src, 1200)} 1200w, ${src} 1600w` : undefined} sizes={t ? '(max-width: 700px) 100vw, 640px' : undefined} alt={title} loading={eager ? 'eager' : 'lazy'} decoding="async" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: rounded ? 16 : undefined, background: 'var(--surface-2)' }} />
     );
   }
   return (
