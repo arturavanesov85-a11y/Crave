@@ -2,7 +2,6 @@
 import { db } from './db';
 
 export const AUTO_FIELDS = [
-  { key: 'auto.heroEyebrow', label: 'Надзаголовок первого экрана', default: 'CRAVE Auto · Москва' },
   { key: 'auto.heroTitle', label: 'Заголовок первого экрана', default: 'Покупка автомобиля' },
   { key: 'auto.heroText', label: 'Текст первого экрана', default: 'Автомобили в наличии и поставка под заказ. Расскажите, что ищете, — менеджер свяжется с вами.', multiline: true },
   { key: 'auto.stockTitle', label: 'Заголовок раздела «В наличии»', default: 'Автомобили в наличии' },
@@ -25,7 +24,6 @@ export async function autoTexts(): Promise<Record<AutoKey, string>> {
 }
 
 export const SERVICE_FIELDS = [
-  { key: 'service.heroEyebrow', label: 'Надзаголовок первого экрана', default: 'CRAVE Service · Москва' },
   { key: 'service.heroTitle', label: 'Заголовок первого экрана', default: 'Обслуживание автомобиля' },
   { key: 'service.heroText', label: 'Текст первого экрана', default: 'Оставьте заявку на обслуживание. Менеджер свяжется с вами, уточнит работы и предложит время.', multiline: true },
   { key: 'service.servicesTitle', label: 'Заголовок раздела «Услуги»', default: 'Услуги' },

@@ -23,9 +23,8 @@ export default async function Home() {
 
   return (
     <>
-      <section className="wrap hero">
+      <section className="wrap hero hero-tight">
         <div className="hero-text">
-          <p className="eyebrow" style={{ fontSize: 13 }}>Аренда премиальных автомобилей · Москва</p>
           <h1>Премиальные автомобили. Понятные условия аренды.</h1>
           <p className="text-2" style={{ fontSize: 18, maxWidth: 520 }}>
             Выберите автомобиль и даты — узнайте стоимость поездки и отправьте заявку на бронирование.

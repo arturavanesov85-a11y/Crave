@@ -18,9 +18,8 @@ export default async function AutoHome({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <section className="wrap hero">
+      <section className="wrap hero hero-tight">
         <div className="hero-text">
-          <p className="eyebrow" style={{ fontSize: 13 }}>{t['auto.heroEyebrow']}</p>
           <h1>{t['auto.heroTitle']}</h1>
           <p className="text-2" style={{ fontSize: 18, maxWidth: 560, whiteSpace: 'pre-line' }}>{t['auto.heroText']}</p>
           <div className="wrap-row" style={{ gap: 12 }}>

@@ -105,8 +105,13 @@ details > summary { cursor: pointer; }
   .site-header .wrap { min-height: 60px; }
   .logo { font-size: 26px; }
   .burger { display: flex; }
-  .site-nav, .site-header .switcher, .site-header .phone { display: none; }
-  .site-header.open .switcher { display: flex; flex-basis: 100%; justify-content: space-between; }
+  .site-nav, .site-header .phone { display: none; }
+  /* Переключатель направлений на телефоне — всегда виден, первой строкой шапки */
+  .site-header .wrap { row-gap: 18px; }
+  /* Первый экран на телефоне: заголовок ближе к шапке */
+  .hero.hero-tight { padding-top: 32px; }
+  .site-header .switcher { order: -1; flex-basis: 100%; }
+  .site-header .switcher a { flex: 1; text-align: center; padding: 7px 6px; }
   .site-header.open .site-nav { display: flex; flex-direction: column; flex-basis: 100%; gap: 0; }
   .site-header.open .site-nav a { min-height: 44px; display: flex; align-items: center; border-bottom: 1px solid var(--line); }
   .site-header.open .phone { display: block; padding: 6px 0; }

@@ -14,9 +14,8 @@ export default async function ServiceHome({ searchParams }: { searchParams: Prom
   const phoneHref = t['service.phone'] ? `tel:+${t['service.phone'].replace(/\D/g, '').replace(/^8/, '7')}` : CONTACTS.phoneHref;
   return (
     <>
-      <section className="wrap hero">
+      <section className="wrap hero hero-tight">
         <div className="hero-text">
-          <p className="eyebrow" style={{ fontSize: 13 }}>{t['service.heroEyebrow']}</p>
           <h1>{t['service.heroTitle']}</h1>
           <p className="text-2" style={{ fontSize: 18, maxWidth: 560, whiteSpace: 'pre-line' }}>{t['service.heroText']}</p>
           <p className="muted small">Это заявка на запись, а не подтверждённая запись: время подтвердит менеджер.</p>
