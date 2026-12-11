@@ -1,7 +1,7 @@
 'use client';
 
 // Калькулятор и заявка на странице автомобиля. Расчёт всегда приходит с сервера.
-import { useActionState, useEffect, useMemo, useState } from 'react';
+import { useActionState, useEffect, useRef, useMemo, useState } from 'react';
 import { submitRentalRequest, type FormState } from '@/app/actions';
 import { addHoursLocal, DRIVER_MIN_HOURS } from '@/lib/pricing';
 
@@ -53,7 +53,10 @@ export function BookingPanel({ slug, driverPerHour, hourly: hourlyProp, initialF
   const [state, action, pending] = useActionState<FormState, FormData>(submitRentalRequest, undefined);
   const driverRate = vehicles ? vehicles.find((v) => v.slug === car)?.driverPerHour ?? null : driverPerHour;
 
-  useEffect(() => setKey(crypto.randomUUID()), []);
+  // Сколько времени форма была открыта до отправки: боты отправляют мгновенно.
+  const shown = useRef(0);
+  const msRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { setKey(crypto.randomUUID()); shown.current = Date.now(); }, []);
   useEffect(() => {
     if (!driverRate) setDriver(false);
   }, [driverRate]);
@@ -166,7 +169,7 @@ export function BookingPanel({ slug, driverPerHour, hourly: hourlyProp, initialF
         ) : null}
       </div>
 
-      <form action={action} className="card pad stack" style={{ gap: 12 }}>
+      <form action={action} onSubmit={() => { if (msRef.current) msRef.current.value = String(Date.now() - shown.current); }} className="card pad stack" style={{ gap: 12 }}>
         <h2 style={{ fontSize: 18, fontWeight: 600 }}>Заявка на бронирование</h2>
         <input type="hidden" name="slug" value={car} />
         <input type="hidden" name="from" value={from} />
@@ -174,7 +177,8 @@ export function BookingPanel({ slug, driverPerHour, hourly: hourlyProp, initialF
         <input type="hidden" name="driverHours" value={driver && !hourly ? hours : 0} />
         <input type="hidden" name="key" value={key} />
         {utm ? Object.entries(utm).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />) : null}
-        <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: -9999 }} />
+        <input type="hidden" name="ms" ref={msRef} />
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: -9999 }} />
         <label className="field">Имя<input className="input" name="name" required autoComplete="name" /></label>
         <label className="field">Телефон<input className="input" name="phone" type="tel" required autoComplete="tel" placeholder="+7" /></label>
         <label className="field">Комментарий<textarea className="input" name="comment" rows={2} /></label>

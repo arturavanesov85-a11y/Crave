@@ -79,13 +79,14 @@ export async function requestStageAction(_: ActionState, fd: FormData): Promise<
     const s = stageOf(direction, code);
     const reason = str(fd, 'reason');
     if (s.closed === 'lost' && reason.length < 3) throw new Error('Укажите причину отказа');
+    const spam = s.closed === 'lost' && str(fd, 'spam') === '1';
     if (direction === 'service' && code === 'booked' && !lead.appointmentAt && !str(fd, 'appointmentAt')) throw new Error('Укажите время записи');
     const appointmentAt = dt(str(fd, 'appointmentAt'));
     await db.lead.update({
       where: { id: lead.id },
       data: {
         stage: code,
-        status: statusForStage(direction, code),
+        status: spam ? 'spam' : statusForStage(direction, code),
         assigneeId: lead.assigneeId ?? user.id,
         closedAt: s.closed ? new Date() : null,
         lostReason: s.closed === 'lost' ? reason : null,

@@ -10,9 +10,17 @@ import { parseLocal } from '@/lib/dates';
 import { BookingConflict } from '@/lib/booking';
 import { createSiteRequest, normalizePhone, upsertCustomer } from '@/lib/orders';
 import { allow } from '@/lib/ratelimit';
+import { SPAM_AUTO, knownSpam } from '@/lib/spam';
 import { fire, notifyNewLead, notifyNewRentalRequest } from '@/lib/notify';
 
 export type FormState = { error?: string } | undefined;
+
+/** Форма отправлена быстрее, чем человек успевает заполнить имя и телефон (браузер прислал время заполнения). */
+const MIN_FILL_MS = 3000;
+function tooFast(fd: FormData) {
+  const ms = Number(fd.get('ms'));
+  return Number.isFinite(ms) && ms > 0 && ms < MIN_FILL_MS;
+}
 
 async function ip() {
   const h = await headers();
@@ -41,7 +49,7 @@ const Rental = z.object({
 });
 
 export async function submitRentalRequest(_: FormState, fd: FormData): Promise<FormState> {
-  if (fd.get('website')) return { error: 'Не удалось отправить заявку' }; // ловушка для ботов
+  if (fd.get('website') || tooFast(fd)) return { error: 'Не удалось отправить заявку. Попробуйте ещё раз через несколько секунд.' }; // ловушка для ботов
   const parsed = Rental.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
@@ -89,7 +97,7 @@ const Lead = z.object({
 });
 
 export async function submitLead(_: FormState, fd: FormData): Promise<FormState> {
-  if (fd.get('website')) return { error: 'Не удалось отправить' };
+  if (fd.get('website') || tooFast(fd)) return { error: 'Не удалось отправить. Попробуйте ещё раз через несколько секунд.' };
   const parsed = Lead.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
@@ -98,6 +106,8 @@ export async function submitLead(_: FormState, fd: FormData): Promise<FormState>
   if (!allow(`ip:${await ip()}`) || !allow(`phone:${phone}`, 3)) return { error: 'Слишком много обращений. Позвоните нам или попробуйте позже.' };
 
   const exists = await db.lead.findUnique({ where: { idempotencyKey: d.key } });
+  // Номер уже отмечали спамом — заявку сохраняем сразу в «Спам», без уведомлений менеджерам.
+  const spam = !exists && (await knownSpam(phone));
   if (!exists) {
     const lead = await db.$transaction(async (tx) => {
       const customer = await upsertCustomer(tx, { name: d.name, phone }, d.direction);
@@ -114,10 +124,11 @@ export async function submitLead(_: FormState, fd: FormData): Promise<FormState>
           utm: utmFrom(fd) ? JSON.stringify(utmFrom(fd)) : null,
           idempotencyKey: d.key,
           customerId: customer.id,
+          ...(spam ? { status: 'spam', stage: 'lost', lostReason: SPAM_AUTO, closedAt: new Date() } : {}),
         },
       });
     });
-    fire(() => notifyNewLead(lead.id));
+    if (!spam) fire(() => notifyNewLead(lead.id));
   }
   redirect(`${d.back}?sent=${d.kind}${d.anchor ? `#${d.anchor}` : ""}`);
 }

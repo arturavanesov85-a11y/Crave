@@ -70,6 +70,9 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               <label className="field">Причина<input className="input" name="reason" list="lost-reasons" required /></label>
               <datalist id="lost-reasons"><option value="Не дозвонились" /><option value="Дорого" /><option value="Выбрал другого продавца" /><option value="Передумал" /><option value="Нет нужного автомобиля" /></datalist>
             </ActionDialog>
+          ) : null}
+          {!stage.closed ? (
+            <ActionForm action={requestStageAction} hidden={{ id: lead.id, stage: 'lost', reason: 'Спам', spam: '1' }} submit="Спам" variant="quiet" confirm="Отметить заявку как спам? Новые заявки с этого номера будут сразу попадать в «Спам» без уведомлений." />
           ) : (
             <ActionForm action={requestStageAction} hidden={{ id: lead.id, stage: 'contacted' }} submit="Вернуть в работу" variant="quiet" />
           )}
