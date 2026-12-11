@@ -24,11 +24,11 @@ const num = (fd: FormData, k: string) => {
   return n;
 };
 
-async function run(perm: Perm, fn: (userId: string) => Promise<string>): Promise<ActionState> {
+async function run(perm: Perm | Perm[], fn: (userId: string) => Promise<string>): Promise<ActionState> {
   try {
     const user = await currentUser();
     if (!user) throw new Forbidden('Сессия истекла — войдите снова');
-    if (!can(user, perm)) throw new Forbidden();
+    if (!(Array.isArray(perm) ? perm : [perm]).some((p) => can(user, p))) throw new Forbidden();
     const ok = await fn(user.id);
     revalidatePath('/crm/ai', 'layout');
     return { ok };
@@ -146,7 +146,7 @@ export async function aiAlertCloseAction(_: ActionState, fd: FormData): Promise<
 // ---------- Песочница: переписка с AI внутри CRM, без отправки клиентам и без записи заявок ----------
 
 export async function aiSandboxNewAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return run('ai.manage', async (uid) => {
+  return run(['ai.dialogs', 'ai.manage'], async (uid) => {
     const emulate = str(fd, 'emulate') === 'ig' ? 'ig' : 'tg';
     const subtype = str(fd, 'subtype') === 'comment' ? 'comment' : 'direct';
     const post = str(fd, 'post');
@@ -162,7 +162,7 @@ export async function aiSandboxNewAction(_: ActionState, fd: FormData): Promise<
 }
 
 export async function aiSandboxSendAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return run('ai.manage', async (uid) => {
+  return run(['ai.dialogs', 'ai.manage'], async (uid) => {
     const conv = await db.aiConversation.findUniqueOrThrow({ where: { id: str(fd, 'c') }, include: { contact: true } });
     if (conv.channel !== 'test' || conv.contact.externalId !== uid) throw new Forbidden();
     const text = str(fd, 'text');

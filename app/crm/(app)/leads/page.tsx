@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ChannelTag } from '@/components/crm/ChannelTag';
+import { ChannelFilter } from '@/components/crm/ChannelFilter';
 import { requireUser } from '@/lib/auth';
 import { deleteRecordAction } from '@/app/crm/trash-actions';
 import { db, json } from '@/lib/db';
@@ -27,19 +28,27 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
   if (!can(user, 'leads.rental')) redirect(homePath(user));
   const dir: Direction = 'rental';
   const status = sp.status ?? 'open';
-  const [leads, users, tabs] = await Promise.all([
-    db.lead.findMany({ where: { direction: dir, ...(status === 'open' ? { status: { in: ['new', 'in_progress'] } } : status === 'all' ? {} : { status }) }, orderBy: { createdAt: 'desc' }, take: 200 }),
+  const ch = sp.ch ?? '';
+  const base = { direction: dir, ...(status === 'open' ? { status: { in: ['new', 'in_progress'] } } : status === 'all' ? {} : { status }) };
+  const [leads, users, tabs, byChannel] = await Promise.all([
+    db.lead.findMany({ where: { ...base, ...(ch ? { channel: ch } : {}) }, orderBy: { createdAt: 'desc' }, take: 200 }),
     usersById(),
     leadTabs(user),
+    db.lead.groupBy({ by: ['channel'], where: base, _count: { _all: true } }),
   ]);
+  const href = (p: { status?: string; ch?: string }) => {
+    const q = new URLSearchParams({ dir, status: p.status ?? status, ...((p.ch ?? ch) ? { ch: p.ch ?? ch } : {}) });
+    return `/crm/leads?${q}`;
+  };
   const now = Date.now();
 
   return (
     <>
       <SectionTabs title="Заявки" tabs={tabs} current="/crm/leads" />
       <nav className="wrap-row" style={{ gap: 8 }}>
-        {[['open', 'Открытые'], ['converted', 'С заказом'], ['rejected', 'Отклонённые'], ['spam', 'Спам'], ['all', 'Все']].map(([k, l]) => <Link key={k} className={`chip${status === k ? ' on' : ''}`} href={`/crm/leads?dir=${dir}&status=${k}`}>{l}</Link>)}
+        {[['open', 'Открытые'], ['converted', 'С заказом'], ['rejected', 'Отклонённые'], ['spam', 'Спам'], ['all', 'Все']].map(([k, l]) => <Link key={k} className={`chip${status === k ? ' on' : ''}`} href={href({ status: k })}>{l}</Link>)}
       </nav>
+      <ChannelFilter counts={Object.fromEntries(byChannel.map((g) => [g.channel, g._count._all]))} current={ch} href={(c) => href({ ch: c })} />
       {dir !== 'rental' ? <div className="notice">Модуль {dir === 'sales' ? 'продаж автомобилей' : 'автосервиса'} в первой версии содержит только входящие обращения. Сделки, заказ-наряды и расписание появятся на следующих этапах.</div> : null}
       <div className="stack" style={{ gap: 10 }}>
         {leads.map((l) => {

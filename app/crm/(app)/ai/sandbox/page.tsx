@@ -44,7 +44,7 @@ function TraceView({ t, review }: { t: Trace; review?: string | null }) {
 }
 
 export default async function Sandbox({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
-  const user = await requireUser('ai.manage');
+  const user = await requireUser(['ai.dialogs', 'ai.manage']);
   const { c } = await searchParams;
   const mine = await db.aiConversation.findMany({ where: { channel: 'test', threadKey: { startsWith: `test:${user.id}:` } }, orderBy: { createdAt: 'desc' }, take: 15, include: { messages: { where: { role: 'client' }, orderBy: { createdAt: 'asc' }, take: 1 } } });
   const conv = c ? await db.aiConversation.findFirst({ where: { id: c, threadKey: { startsWith: `test:${user.id}:` } }, include: { messages: { orderBy: { createdAt: 'asc' } } } }) : null;

@@ -19,6 +19,7 @@ export async function leadTabs(user: SessionUser): Promise<Tab[]> {
     ...(can(user, 'leads.rental') && directionsOf(user).includes('rental') ? [{ href: '/crm/leads', label: 'Прокат', count: n.rental }] : []),
     ...(can(user, 'leads.sales') ? [{ href: '/crm/sales', label: 'Салон', count: n.sales }] : []),
     ...(can(user, 'leads.service') ? [{ href: '/crm/service-desk', label: 'Сервис', count: n.service }] : []),
+    ...(can(user, 'leads.analytics') ? [{ href: '/crm/leads/sources', label: 'Источники' }] : []),
   ];
 }
 
@@ -34,5 +35,7 @@ export const LEAD_PATHS = ['/crm/leads', '/crm/sales', '/crm/service-desk', '/cr
 
 export const aiTabs = (user: SessionUser): Tab[] => [
   ...(can(user, 'ai.dialogs') || can(user, 'ai.manage') ? [{ href: '/crm/ai', label: 'Обзор и настройки' }] : []),
-  ...(can(user, 'ai.manage') ? [{ href: '/crm/ai/prompts', label: 'Инструкции' }, { href: '/crm/ai/kb', label: 'База знаний' }, { href: '/crm/ai/sandbox', label: 'Песочница' }] : []),
+  ...(can(user, 'ai.manage') ? [{ href: '/crm/ai/prompts', label: 'Инструкции' }, { href: '/crm/ai/kb', label: 'База знаний' }] : []),
+  // Песочница — для тестов: открыта и с правом «Диалоги AI», каждый видит только свои тесты.
+  ...(can(user, 'ai.dialogs') || can(user, 'ai.manage') ? [{ href: '/crm/ai/sandbox', label: 'Песочница' }] : []),
 ];

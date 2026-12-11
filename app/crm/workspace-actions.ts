@@ -1,6 +1,7 @@
 'use server';
 
 // Действия рабочих зон «Продажи» и «Сервис».
+import { isChannel } from '@/lib/channels';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
@@ -53,7 +54,7 @@ export async function requestCreateAction(_: ActionState, fd: FormData): Promise
       const customer = await upsertCustomer(tx, { name, phone }, direction);
       const l = await tx.lead.create({
         data: {
-          direction, site: 'crm', channel: 'crm', kind: 'manual', name, phone,
+          direction, site: 'crm', channel: isChannel(str(fd, 'channel')) ? str(fd, 'channel') : 'crm', kind: 'manual', name, phone,
           message: str(fd, 'message') || null, carInfo: str(fd, 'carInfo') || null,
           customerId: customer.id, assigneeId: user.id, stage: 'new', status: 'new',
         },

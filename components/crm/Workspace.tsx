@@ -1,6 +1,8 @@
 // Доска заявок рабочей зоны: колонки по этапам, свои/все, поиск, закрытые.
 import Link from 'next/link';
 import { ChannelTag } from './ChannelTag';
+import { ChannelFilter } from './ChannelFilter';
+import { MANUAL_CHANNELS } from '@/lib/channels';
 import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { fmtDateTime, startOfLocalDay, addMinutes } from '@/lib/dates';
@@ -19,6 +21,7 @@ export async function Workspace({ direction, user, sp }: { direction: WsDirectio
   const mine = sp.mine === '1';
   const view = sp.view === 'closed' ? 'closed' : 'board';
   const q = (sp.q ?? '').trim();
+  const ch = sp.ch ?? '';
   const now = new Date();
   const today = startOfLocalDay(now);
   const where: Prisma.LeadWhereInput = { direction, ...(mine ? { assigneeId: user.id } : {}) };
@@ -27,9 +30,11 @@ export async function Workspace({ direction, user, sp }: { direction: WsDirectio
     where.OR = [{ name: { contains: q } }, { carInfo: { contains: q } }, { message: { contains: q } }, ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : [])];
   }
   const closedCodes = STAGES[direction].filter((s) => s.closed).map((s) => s.code);
-  const [leads, users] = await Promise.all([
-    db.lead.findMany({ where: { ...where, stage: view === 'closed' ? { in: closedCodes } : { notIn: closedCodes } }, orderBy: [{ nextActionAt: 'asc' }, { createdAt: 'desc' }], take: 500 }),
+  const stageWhere = { stage: view === 'closed' ? { in: closedCodes } : { notIn: closedCodes } };
+  const [leads, users, byChannel] = await Promise.all([
+    db.lead.findMany({ where: { ...where, ...stageWhere, ...(ch ? { channel: ch } : {}) }, orderBy: [{ nextActionAt: 'asc' }, { createdAt: 'desc' }], take: 500 }),
     usersById(),
+    db.lead.groupBy({ by: ['channel'], where: { ...where, ...stageWhere }, _count: { _all: true } }),
   ]);
   const cars = direction === 'sales' ? new Map((await db.saleCar.findMany({ select: { id: true, title: true, year: true } })).map((c) => [c.id, `${c.title}, ${c.year}`])) : new Map<string, string>();
   const open = STAGES[direction].filter((s) => !s.closed);
@@ -37,7 +42,7 @@ export async function Workspace({ direction, user, sp }: { direction: WsDirectio
   const fresh = leads.filter((l) => l.stage === 'new').length;
   const todayAppointments = direction === 'service' ? leads.filter((l) => l.appointmentAt && l.appointmentAt >= today && l.appointmentAt < addMinutes(today, 1440)).length : 0;
   const link = (patch: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(mine ? { mine: '1' } : {}), ...(q ? { q } : {}), ...(view === 'closed' ? { view } : {}) });
+    const p = new URLSearchParams({ ...(mine ? { mine: '1' } : {}), ...(q ? { q } : {}), ...(view === 'closed' ? { view } : {}), ...(ch ? { ch } : {}) });
     for (const [k, v] of Object.entries(patch)) (v ? p.set(k, v) : p.delete(k));
     return `${ws.path}?${p}`;
   };
@@ -65,6 +70,7 @@ export async function Workspace({ direction, user, sp }: { direction: WsDirectio
         <form className="wrap-row" style={{ gap: 8 }}>
           {mine ? <input type="hidden" name="mine" value="1" /> : null}
           {view === 'closed' ? <input type="hidden" name="view" value="closed" /> : null}
+          {ch ? <input type="hidden" name="ch" value={ch} /> : null}
           <input className="input" name="q" defaultValue={q} placeholder="Имя, телефон, автомобиль" style={{ minHeight: 38, width: 240 }} />
           <button className="btn btn-quiet btn-sm" type="submit">Найти</button>
         </form>
@@ -73,6 +79,12 @@ export async function Workspace({ direction, user, sp }: { direction: WsDirectio
             <label className="field">Имя клиента<input className="input" name="name" required /></label>
             <label className="field">Телефон<input className="input" name="phone" type="tel" required placeholder="+7" /></label>
           </div>
+          <label className="field">Откуда пришёл клиент
+            <select className="input" name="channel" required defaultValue="">
+              <option value="" disabled>Выберите источник</option>
+              {MANUAL_CHANNELS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+            </select>
+          </label>
           <label className="field">{direction === 'sales' ? 'Какой автомобиль ищет' : 'Автомобиль клиента'}<input className="input" name="carInfo" /></label>
           <label className="field">{direction === 'sales' ? 'Пожелания, бюджет' : 'Какие работы нужны'}<textarea className="input" name="message" rows={3} /></label>
         </ActionDialog>
@@ -92,6 +104,7 @@ export async function Workspace({ direction, user, sp }: { direction: WsDirectio
         <Link className={`chip${view === 'board' ? ' on' : ''}`} href={link({ view: '' })}>В работе</Link>
         <Link className={`chip${view === 'closed' ? ' on' : ''}`} href={link({ view: 'closed' })}>Закрытые</Link>
       </nav>
+      <ChannelFilter counts={Object.fromEntries(byChannel.map((g) => [g.channel, g._count._all]))} current={ch} href={(c) => link({ ch: c })} />
 
       {view === 'board' ? (
         <div style={{ overflowX: 'auto' }}>
