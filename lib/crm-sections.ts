@@ -38,4 +38,5 @@ export const aiTabs = (user: SessionUser): Tab[] => [
   ...(can(user, 'ai.manage') ? [{ href: '/crm/ai/prompts', label: 'Инструкции' }, { href: '/crm/ai/kb', label: 'База знаний' }] : []),
   // Песочница — для тестов: открыта и с правом «Диалоги AI», каждый видит только свои тесты.
   ...(can(user, 'ai.dialogs') || can(user, 'ai.manage') ? [{ href: '/crm/ai/sandbox', label: 'Песочница' }] : []),
+  ...(can(user, 'ai.manage') ? [{ href: '/crm/ai/tests', label: 'Все тесты' }] : []),
 ];

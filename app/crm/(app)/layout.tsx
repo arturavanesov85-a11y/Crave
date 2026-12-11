@@ -30,7 +30,7 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
     },
     ...link('/crm/sales-cars', 'Авто в продаже', can(user, 'sales.catalog')),
     ...section('Площадки', platforms),
-    ...link('/crm/ai', 'AI-менеджер', can(user, 'ai.dialogs') || can(user, 'ai.manage'), undefined, ['/crm/ai/prompts', '/crm/ai/sandbox']),
+    ...link('/crm/ai', 'AI-менеджер', can(user, 'ai.dialogs') || can(user, 'ai.manage'), undefined, ['/crm/ai/prompts', '/crm/ai/sandbox', '/crm/ai/kb', '/crm/ai/tests']),
     ...link('/crm/customers', 'Клиенты', can(user, 'customers.read')),
     ...section('Настройки сайтов', sites),
     ...link('/crm/journal', 'Журнал', can(user, 'records.delete') || can(user, 'users.manage')),

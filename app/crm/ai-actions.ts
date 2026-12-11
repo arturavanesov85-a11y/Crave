@@ -292,3 +292,21 @@ export async function kbSitePagesAction(_: ActionState, fd: FormData): Promise<A
 export async function kbEmbedAction(_: ActionState, _fd: FormData): Promise<ActionState> {
   return run('ai.manage', async () => `Смысловой поиск: обработано фрагментов ${await embedMissing({ limit: 2000 })}`);
 }
+
+// ---------- Оценка ответов в песочнице ----------
+
+/** Оценить ответ AI в тесте: автор теста или сотрудник с правом «Настройки AI» (разбор). */
+export async function aiRateAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(['ai.dialogs', 'ai.manage'], async (uid) => {
+    const user = await currentUser();
+    const msg = await db.aiMessage.findUniqueOrThrow({ where: { id: str(fd, 'id') }, include: { conversation: true } });
+    if (msg.role !== 'ai' || msg.conversation.channel !== 'test') throw new Forbidden();
+    if (!msg.conversation.threadKey.startsWith(`test:${uid}:`) && !(user && can(user, 'ai.manage'))) throw new Forbidden();
+    const r = str(fd, 'rating');
+    const rating = r === 'good' || r === 'bad' ? r : null;
+    const note = String(fd.get('note') ?? '').trim().slice(0, 2000) || null;
+    await db.aiMessage.update({ where: { id: msg.id }, data: { rating, ratingNote: rating === 'bad' ? note : null, ratedById: rating ? uid : null, ratedAt: rating ? new Date() : null } });
+    await audit(db, uid, 'ai.test.rate', 'ai_message', msg.id, { rating, note });
+    return rating === 'good' ? 'Отмечено: хороший ответ' : rating === 'bad' ? 'Отмечено: плохой ответ' : 'Оценка снята';
+  });
+}

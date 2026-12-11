@@ -577,6 +577,11 @@ model AiMessage {
   status         String         @default("done") // done | draft | queued | sent | failed | rejected
   authorId       String? // сотрудник
   meta           String? // JSON: модель, токены, инструменты, причина отклонения
+  // Оценка ответа AI сотрудником (песочница и разбор): good | bad, и как надо было ответить
+  rating         String?
+  ratingNote     String?
+  ratedById      String?
+  ratedAt        DateTime?
   createdAt      DateTime       @default(now())
 
   @@unique([conversationId, externalId])
