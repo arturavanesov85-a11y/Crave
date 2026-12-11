@@ -71,7 +71,35 @@ export function matches(q: string | undefined, ...fields: (string | null | undef
 const SALE_VISIBLE = { status: { in: ['published', 'reserved'] }, supply: 'stock' };
 const saleVisible = (c: { status: string; supply: string }) => ['published', 'reserved'].includes(c.status) && c.supply === 'stock';
 
-const department = z.enum(Object.keys(DEPARTMENTS) as [Department, ...Department[]]);
+const MISSED = (q: string) => `По запросу «${q}» точного совпадения нет — ниже весь доступный список. Проверь, нет ли там нужной машины под другим названием (G-Class = G63, «восьмёрка» = 8X и т.п.). Если нет — скажи клиенту и предложи похожую.`;
+
+const HANDOFF_TO: Record<Department, string> = { rental: 'менеджеру по прокату', sales: 'менеджеру отдела продаж', buyout: 'менеджеру по выкупу', service: 'менеджеру сервиса', head: 'руководителю' };
+
+/** Пожелание по времени суток в Москве. */
+export function wishByTime(now = new Date()) {
+  const h = new Date(now.getTime() + 3 * 3600_000).getUTCHours();
+  return h >= 5 && h < 17 ? 'Хорошего Вам дня!' : h >= 17 && h < 23 ? 'Хорошего Вам вечера!' : 'Доброй ночи!';
+}
+
+const HANDOFF_START = ['Хорошо, понял Вас.', 'Понял Вас.', 'Ок, понял Вас.', 'Хорошо.'];
+
+/** Готовый ответ при передаче — если модель сама его не написала. */
+export function handoffText(dep: Department, now = new Date()) {
+  const start = HANDOFF_START[Math.floor(Math.random() * HANDOFF_START.length)];
+  return `${start} Передал Ваше обращение ${HANDOFF_TO[dep] ?? 'специалисту'}, он продолжит с Вами общение. ${wishByTime(now)}`;
+}
+
+/** Как AI прощается при передаче диалога сотруднику — по образцу владельца. */
+export function handoffNote(dep: Department, now = new Date()) {
+  return `Ответь клиенту коротко, по образцу: «Хорошо, понял Вас. Передал Ваше обращение ${HANDOFF_TO[dep]}, он продолжит с Вами общение. ${wishByTime(now)}» Первые слова можно менять по смыслу разговора («Ок», «Хорошо», «Понял Вас», «Спасибо»), остальное сохрани. Ничего больше не добавляй и вопросов не задавай.`;
+}
+
+/** Отдел: ключ (rental) или как модель напишет по-русски («прокат», «отдел продаж», «руководитель»). */
+const DEP_RU: [RegExp, Department][] = [[/прокат|аренд/, 'rental'], [/выкуп|trade|трейд/, 'buyout'], [/сервис|ремонт|то/, 'service'], [/руковод|директор|жалоб/, 'head'], [/прода|покуп|салон/, 'sales']];
+const department = z.preprocess(
+  (v) => (typeof v === 'string' && !(v in DEPARTMENTS) ? (DEP_RU.find(([re]) => re.test(v.toLowerCase()))?.[1] ?? v) : v),
+  z.enum(Object.keys(DEPARTMENTS) as [Department, ...Department[]]),
+);
 
 export const TOOLS = {
   search_cars: {
@@ -80,11 +108,13 @@ export const TOOLS = {
     async run(a: { kind: 'sale' | 'rental'; query?: string; maxPriceRub?: number; body?: string }) {
       if (a.kind === 'sale') {
         const cars = await db.saleCar.findMany({ where: SALE_VISIBLE, orderBy: { sortOrder: 'asc' } });
-        const list = cars
-          .filter((c) => matches(a.query, c.make, c.model, c.title))
+        const byName = cars.filter((c) => matches(a.query, c.make, c.model, c.title));
+        // Клиент мог назвать машину иначе («гелик», «G-Class», «восьмёрка») — тогда покажем весь доступный список.
+        const missed = Boolean(a.query) && !byName.length;
+        const list = (missed ? cars : byName)
           .filter((c) => !a.maxPriceRub || (c.price != null && c.price / 100 <= a.maxPriceRub))
           .filter((c) => !a.body || matches(a.body, c.bodyType, BODY_LABEL[c.bodyType]))
-          .slice(0, 8)
+          .slice(0, missed ? 20 : 8)
           .map((c) => ({
             id: c.id,
             title: c.title,
@@ -94,15 +124,17 @@ export const TOOLS = {
             availability: c.status === 'reserved' ? 'забронирован другим клиентом' : SUPPLY[c.supply] + (c.supply === 'transit' && c.etaNote ? ` (${c.etaNote})` : ''),
             url: saleUrl(c.slug),
           }));
-        return { found: list.length, cars: list, checkedAt: fmtDateTime(new Date()) };
+        return { found: missed ? 0 : list.length, cars: list, checkedAt: fmtDateTime(new Date()), ...(missed ? { note: MISSED(a.query!) } : {}) };
       }
-      const cars = (await publicVehicles())
-        .filter((v) => matches(a.query, v.make, v.title))
+      const all = await publicVehicles();
+      const byName = all.filter((v) => matches(a.query, v.make, v.title));
+      const missed = Boolean(a.query) && !byName.length;
+      const cars = (missed ? all : byName)
         .filter((v) => !a.body || matches(a.body, v.bodyType, BODY_LABEL[v.bodyType]))
         .filter((v) => !a.maxPriceRub || (v.from && v.from.dailyRate / 100 <= a.maxPriceRub))
-        .slice(0, 8)
+        .slice(0, missed ? 20 : 8)
         .map((v) => ({ id: v.id, title: v.title, year: v.year, body: BODY_LABEL[v.bodyType] ?? v.bodyType, priceFrom: v.hourly ? 'только с водителем, почасово' : v.from ? `от ${rub(v.from.dailyRate)}/сутки (при аренде от ${v.from.minDays} сут.)` : 'по запросу', url: rentalUrl(v.slug) }));
-      return { found: cars.length, cars, note: 'Свободные даты проверяй через rental_quote.' };
+      return { found: missed ? 0 : cars.length, cars, note: `${missed ? MISSED(a.query!) + ' ' : ''}Свободные даты проверяй через rental_quote.` };
     },
   },
 
@@ -203,15 +235,16 @@ export const TOOLS = {
   },
 
   handoff: {
-    description: 'Передать диалог живому сотруднику (после этого AI в диалоге не отвечает). department — кому.',
+    description: 'Передать диалог живому сотруднику (после этого AI в диалоге не отвечает). department — кому: sales (продажа), buyout (выкуп, trade-in), rental (прокат), service (сервис), head (руководитель: жалобы, конфликты).',
     args: z.object({ department, reason: z.string().min(3).max(300) }),
     async run(a: { department: Department; reason: string }, ctx: ToolCtx) {
-      if (ctx.dryRun) return { ok: true, test: `Тест: диалог передан — ${DEPARTMENTS[a.department]}: ${a.reason}` };
+      const note = handoffNote(a.department);
+      if (ctx.dryRun) return { ok: true, test: `Тест: диалог передан — ${DEPARTMENTS[a.department]}: ${a.reason}`, note };
       const conv = await db.aiConversation.update({ where: { id: ctx.conversationId }, data: { mode: 'manual', handoffAt: new Date(), handoffReason: a.reason }, include: { contact: true } });
       await db.aiMessage.create({ data: { conversationId: conv.id, role: 'system', text: `AI передал диалог сотруднику (${DEPARTMENTS[a.department]}): ${a.reason}` } });
       await audit(db, null, 'ai.handoff', 'ai_conversation', conv.id, a);
       fire(() => notifyStaff(['ai.dialogs'], `<b>Нужен сотрудник: ${esc(DEPARTMENTS[a.department])}</b>\n${esc(conv.contact.name ?? conv.contact.username ?? 'Клиент')}: ${esc(a.reason)}`, `/crm/ai`));
-      return { ok: true, note: 'Скажи клиенту, что подключаешь специалиста. Время ответа не обещай.' };
+      return { ok: true, note };
     },
   },
 } as const;

@@ -278,6 +278,8 @@ tr.row-dragging { opacity: .55; background: var(--surface-2, rgba(200, 169, 106,
 
 /* Мини-приложение: шапка с переключателем «Салон / Прокат» */
 .tg-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tg-top-right { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.tg-crm { min-height: 46px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; color: var(--gold); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .tg-switch { display: inline-grid; grid-auto-flow: column; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; }
 .tg-switch a { min-height: 38px; min-width: 84px; padding: 0 12px; display: flex; align-items: center; justify-content: center; border-radius: 9px; color: var(--text-2); font-size: 14px; }
 .tg-switch a[aria-current] { background: var(--gold); color: var(--bg); font-weight: 600; }

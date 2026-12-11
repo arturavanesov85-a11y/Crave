@@ -1,4 +1,4 @@
-// Шапка мини-приложения: логотип и переключатель разделов «Салон» / «Прокат».
+// Шапка мини-приложения: логотип, кнопка «Открыть CRM» и переключатель разделов «Салон» / «Прокат».
 // Кнопка раздела видна, только если у сотрудника есть к нему доступ.
 import Link from 'next/link';
 import { Logo } from '@/components/site/Logo';
@@ -12,12 +12,16 @@ export function TgTop({ user, active }: { user: SessionUser; active: 'sales' | '
     <>
       <header className="tg-top">
         <Logo variant={active === 'rental' ? 'rental' : 'auto'} height={34} />
-        {sales && rental ? (
-          <nav className="tg-switch" aria-label="Раздел">
-            <Link href="/tg" aria-current={active === 'sales' ? 'page' : undefined}>Салон</Link>
-            <Link href="/tg/rental" aria-current={active === 'rental' ? 'page' : undefined}>Прокат</Link>
-          </nav>
-        ) : <span className="muted small" style={{ textAlign: 'right' }}>{user.fullName}</span>}
+        <div className="tg-top-right">
+          {/* Та же учётная запись: вход в CRM без пароля, раздел — по правам сотрудника. */}
+          <Link href="/crm" className="tg-crm">Открыть CRM</Link>
+          {sales && rental ? (
+            <nav className="tg-switch" aria-label="Раздел">
+              <Link href="/tg" aria-current={active === 'sales' ? 'page' : undefined}>Салон</Link>
+              <Link href="/tg/rental" aria-current={active === 'rental' ? 'page' : undefined}>Прокат</Link>
+            </nav>
+          ) : <span className="muted small" style={{ textAlign: 'right' }}>{user.fullName}</span>}
+        </div>
       </header>
       <TgWriteAccess />
     </>

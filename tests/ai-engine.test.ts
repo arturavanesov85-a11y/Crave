@@ -119,6 +119,24 @@ describe('ответ AI', () => {
     expect(sent).toEqual(['Здравствуйте! Да, мы работаем круглосуточно, без выходных.']);
   });
 
+  it('передача менеджеру: прощание по образцу уходит клиенту, дальше AI молчит', async () => {
+    await setAiSetting('modes', { 'tg.direct': 'auto' }, null);
+    const sent: string[] = [];
+    const { registerChannel } = await import('@/lib/ai/channels');
+    registerChannel('tg', { async send(_c, text) { sent.push(text); return {}; } });
+    const r = await msg('handoff1', 'Можно с живым менеджером?');
+    replies = [analysis({ primary_intent: 'general', intents: ['general'], department: 'rental', priority: 'none', wants_human: true }), step('tool', { tool: 'handoff', args: { department: 'rental', reason: 'Клиент просит менеджера' } })];
+    const t = await handleReply(r.conversationId);
+    expect(t.reply).toMatch(/^(Хорошо, понял Вас|Понял Вас|Ок, понял Вас|Хорошо)\. Передал Ваше обращение менеджеру по прокату, он продолжит с Вами общение\. (Хорошего Вам (дня|вечера)|Доброй ночи)!$/);
+    await runQueue();
+    expect(sent).toEqual([t.reply]);
+    const conv = await db.aiConversation.findUniqueOrThrow({ where: { id: r.conversationId } });
+    expect(conv.mode).toBe('manual');
+    // Следующее сообщение клиента AI не обрабатывает — его ведёт сотрудник.
+    await msg('handoff1', 'Жду');
+    expect((await handleReply(r.conversationId)).reply).toBeNull();
+  });
+
   it('спам и эмодзи — AI может промолчать', async () => {
     const r = await msg('skip', '🔥🔥🔥');
     replies = [analysis({ primary_intent: 'off_topic', intents: ['off_topic'], department: null, priority: 'none' }), step('skip')];
@@ -302,6 +320,10 @@ describe('проверки ответа', () => {
   });
   it('ловит дословный повтор прошлого ответа', () => {
     expect(checkReply('Чем могу помочь?', [], ['чем могу помочь'])).toContain('повторяет');
+    // Повтор длинной фразы из прошлого ответа — тоже на исправление; короткие фразы можно.
+    const prev = ['Отлично! Zeekr 8X предварительно свободен с 12 декабря, 12:00, до 19 декабря, 12:00. Оставите номер?'];
+    expect(checkReply('Понял. Zeekr 8X предварительно свободен с 12 декабря, 12:00, до 19 декабря, 12:00.', [], prev)).toContain('уже была');
+    expect(checkReply('Отлично! Пришлите фото паспорта и прав — и закрепим дату залогом.', [], prev)).toBeNull();
   });
   it('модель ответила простым текстом вместо JSON — это ответ клиенту', () => {
     expect(parseStep('Добрый день!')).toMatchObject({ action: 'reply', text: 'Добрый день!' });
@@ -357,5 +379,37 @@ describe('поиск машин по-русски', () => {
     expect(matches('порше кайен', 'Porsche Cayenne S III')).toBe(true);
     expect(matches('Mustang', 'BMW 540i')).toBe(false);
     expect(matches('мустанг', 'BMW 540i')).toBe(false);
+  });
+});
+
+describe('поиск по непохожему названию', () => {
+  it('если по названию ничего нет — AI получает весь список и подсказку', async () => {
+    const { runTool } = await import('@/lib/ai/tools');
+    const r = (await runTool('search_cars', { kind: 'sale', query: 'Восьмёрка' }, { conversationId: 'x', dryRun: true })) as { found: number; cars: unknown[]; note?: string };
+    expect(r.found).toBe(0);
+    expect(r.cars.length).toBeGreaterThan(0);
+    expect(r.note).toContain('под другим названием');
+  });
+});
+
+describe('передача менеджеру', () => {
+  it('образец прощания: отдел и пожелание по времени суток (Москва)', async () => {
+    const { handoffNote, wishByTime } = await import('@/lib/ai/tools');
+    expect(wishByTime(new Date('2026-12-11T07:00:00Z'))).toBe('Хорошего Вам дня!'); // 10:00 МСК
+    expect(wishByTime(new Date('2026-12-11T17:30:00Z'))).toBe('Хорошего Вам вечера!'); // 20:30 МСК
+    expect(wishByTime(new Date('2026-12-11T22:00:00Z'))).toBe('Доброй ночи!'); // 01:00 МСК
+    expect(handoffNote('rental', new Date('2026-12-11T17:30:00Z'))).toContain('Передал Ваше обращение менеджеру по прокату, он продолжит с Вами общение. Хорошего Вам вечера!');
+  });
+});
+
+describe('передача: отдел по-русски', () => {
+  it('«прокат», «отдел продаж», «руководитель» принимаются', async () => {
+    const { runTool } = await import('@/lib/ai/tools');
+    const ctx = { conversationId: 'x', dryRun: true };
+    for (const [ru, key] of [['прокат', 'Прокат'], ['отдел продаж', 'Отдел продаж'], ['руководитель', 'Руководитель'], ['сервис', 'Сервис'], ['выкуп', 'Выкуп']]) {
+      const r = (await runTool('handoff', { department: ru, reason: 'тест передачи' }, ctx)) as { ok?: boolean; test?: string };
+      expect(r.ok).toBe(true);
+      expect(r.test).toContain(key);
+    }
   });
 });
