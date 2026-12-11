@@ -1,5 +1,6 @@
 // «AI-менеджер» — состояние платформы и настройки: аварийная остановка, модели, режимы по каналам,
 // лимиты расходов, ссылки каталога, очередь задач и сигналы. Диалоги, инструкции и база знаний — следующие этапы.
+import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { fmtDateTime } from '@/lib/dates';
@@ -23,6 +24,7 @@ const SUBTYPES_OF: Record<string, (keyof typeof AI_SUBTYPES)[]> = { tg: ['direct
 
 export default async function AiPage() {
   const user = await requireUser(['ai.dialogs', 'ai.manage']);
+  if (!can(user, 'ai.manage')) redirect('/crm/ai/sandbox'); // с правом «Диалоги AI» обзор не показываем
   const manage = can(user, 'ai.manage');
   const [s, money, queue, failed, alerts, byId] = await Promise.all([
     aiSettings(),

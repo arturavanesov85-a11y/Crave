@@ -34,7 +34,8 @@ export const siteTabs = (user: SessionUser): Tab[] => [
 export const LEAD_PATHS = ['/crm/leads', '/crm/sales', '/crm/service-desk', '/crm/requests'];
 
 export const aiTabs = (user: SessionUser): Tab[] => [
-  ...(can(user, 'ai.dialogs') || can(user, 'ai.manage') ? [{ href: '/crm/ai', label: 'Обзор и настройки' }] : []),
+  // Обзор и настройки — только с правом «Настройки AI».
+  ...(can(user, 'ai.manage') ? [{ href: '/crm/ai', label: 'Обзор и настройки' }] : []),
   ...(can(user, 'ai.manage') ? [{ href: '/crm/ai/prompts', label: 'Инструкции' }, { href: '/crm/ai/kb', label: 'База знаний' }] : []),
   // Песочница — для тестов: открыта и с правом «Диалоги AI», каждый видит только свои тесты.
   ...(can(user, 'ai.dialogs') || can(user, 'ai.manage') ? [{ href: '/crm/ai/sandbox', label: 'Песочница' }] : []),
