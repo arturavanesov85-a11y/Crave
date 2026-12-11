@@ -37,24 +37,24 @@ model Session {
 // ---------- Клиенты и обращения ----------
 
 model Customer {
-  id          String              @id @default(cuid())
-  fullName    String
-  phone       String?             @unique // только цифры, 7XXXXXXXXXX; пусто — канал не передал номер (например, Авито)
-  channel     String? // откуда клиент пришёл впервые: site | avito | crm | … (lib/channels.ts)
-  avitoUserId String?             @unique // покупатель на Авито
-  avitoProfile String? // ссылка на профиль покупателя на Авито
-  email       String?
-  birthDate   DateTime?
-  drivingSince DateTime? // дата начала водительского стажа
-  isForeign   Boolean             @default(false)
-  notes       String?
+  id             String              @id @default(cuid())
+  fullName       String
+  phone          String?             @unique // только цифры, 7XXXXXXXXXX; пусто — канал не передал номер (например, Авито)
+  channel        String? // откуда клиент пришёл впервые: site | avito | crm | … (lib/channels.ts)
+  avitoUserId    String?             @unique // покупатель на Авито
+  avitoProfile   String? // ссылка на профиль покупателя на Авито
+  email          String?
+  birthDate      DateTime?
+  drivingSince   DateTime? // дата начала водительского стажа
+  isForeign      Boolean             @default(false)
+  notes          String?
   telegramChatId String? // клиентский бот: чат, куда слать подтверждения и акты
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime?
-  directions  CustomerDirection[]
-  documents   CustomerDocument[]
-  orders      RentalOrder[]
-  leads       Lead[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime?
+  directions     CustomerDirection[]
+  documents      CustomerDocument[]
+  orders         RentalOrder[]
+  leads          Lead[]
 
   @@index([telegramChatId])
 }
@@ -69,24 +69,24 @@ model CustomerDirection {
 }
 
 model Lead {
-  id             String    @id @default(cuid())
+  id             String     @id @default(cuid())
   direction      String // rental | sales | service
   site           String
-  channel        String    @default("site") // канал привлечения: site | avito | crm | … (lib/channels.ts)
+  channel        String     @default("site") // канал привлечения: site | avito | crm | … (lib/channels.ts)
   kind           String // booking_request | callback | purchase | service_request
-  status         String    @default("new") // new | in_progress | converted | rejected | spam
+  status         String     @default("new") // new | in_progress | converted | rejected | spam
   name           String
   phone          String
   message        String?
   payload        String? // JSON
   utm            String? // JSON
-  idempotencyKey String?   @unique
+  idempotencyKey String?    @unique
   customerId     String?
-  customer       Customer? @relation(fields: [customerId], references: [id])
+  customer       Customer?  @relation(fields: [customerId], references: [id])
   assigneeId     String?
   orderId        String?
   // Рабочая зона продаж и сервиса
-  stage          String    @default("new")
+  stage          String     @default("new")
   nextActionAt   DateTime? // когда связаться / следующее действие
   nextAction     String?
   appointmentAt  DateTime? // сервис: время записи
@@ -96,7 +96,7 @@ model Lead {
   lostReason     String?
   closedAt       DateTime?
   viewedAt       DateTime? // когда заявку впервые открыли в CRM; пусто — не прочитана (счётчик в меню)
-  createdAt      DateTime  @default(now())
+  createdAt      DateTime   @default(now())
   notes          LeadNote[]
 }
 
@@ -113,43 +113,43 @@ model LeadNote {
 // ---------- Автопарк и тарифы ----------
 
 model Vehicle {
-  id             String            @id @default(cuid())
-  slug           String            @unique
-  make           String
-  model          String
-  title          String
-  year           Int
-  bodyType       String // sedan | suv | coupe | pickup | minivan | wagon
-  powerHp        Int
-  accel          String
-  drive          String
-  fuel           String
-  seats          Int?
-  colorExterior  String?
-  colorInterior  String?
-  description    String?
-  equipment      String? // JSON-массив строк
-  photos         String? // JSON-массив путей к фото, первое — обложка
-  platePhoto     Boolean           @default(false) // последнее фото — с госномером: только для Авито, на сайте не показывается
-  vin            String?
-  plate          String?
-  avito          String? // JSON: поколение, модификация и комплектация по каталогу Авито
-  yandex         Boolean           @default(false) // в прайс-листе Яндекс Бизнеса; от сайта не зависит
-  minAge         Int               @default(20) // требования к водителю: возраст, полных лет
-  minExperience  Int               @default(2) // и стаж, полных лет
-  mileageKm      Int               @default(0)
-  condition      String            @default("ready") // ready | preparing | maintenance | unavailable
-  nextServiceKm  Int?
-  nextServiceAt  DateTime?
-  isPublished    Boolean           @default(true)
-  sortOrder      Int               @default(0)
-  legacyPath     String?
-  createdAt      DateTime          @default(now())
-  tariffs        TariffPlan[]
-  occupancies    Occupancy[]
-  orders         RentalOrder[]
-  documents      VehicleDocument[]
-  damages        Damage[]
+  id            String            @id @default(cuid())
+  slug          String            @unique
+  make          String
+  model         String
+  title         String
+  year          Int
+  bodyType      String // sedan | suv | coupe | pickup | minivan | wagon
+  powerHp       Int
+  accel         String
+  drive         String
+  fuel          String
+  seats         Int?
+  colorExterior String?
+  colorInterior String?
+  description   String?
+  equipment     String? // JSON-массив строк
+  photos        String? // JSON-массив путей к фото, первое — обложка
+  platePhoto    Boolean           @default(false) // последнее фото — с госномером: только для Авито, на сайте не показывается
+  vin           String?
+  plate         String?
+  avito         String? // JSON: поколение, модификация и комплектация по каталогу Авито
+  yandex        Boolean           @default(false) // в прайс-листе Яндекс Бизнеса; от сайта не зависит
+  minAge        Int               @default(20) // требования к водителю: возраст, полных лет
+  minExperience Int               @default(2) // и стаж, полных лет
+  mileageKm     Int               @default(0)
+  condition     String            @default("ready") // ready | preparing | maintenance | unavailable
+  nextServiceKm Int?
+  nextServiceAt DateTime?
+  isPublished   Boolean           @default(true)
+  sortOrder     Int               @default(0)
+  legacyPath    String?
+  createdAt     DateTime          @default(now())
+  tariffs       TariffPlan[]
+  occupancies   Occupancy[]
+  orders        RentalOrder[]
+  documents     VehicleDocument[]
+  damages       Damage[]
 }
 
 model VehicleDocument {
@@ -220,34 +220,34 @@ model Occupancy {
 // ---------- Заказы ----------
 
 model RentalOrder {
-  id             String        @id @default(cuid())
-  number         String        @unique
-  status         String // new | negotiation | confirmed | issued | returned | closed | cancelled | no_show
-  customerId     String
-  customer       Customer      @relation(fields: [customerId], references: [id])
-  vehicleId      String
-  vehicle        Vehicle       @relation(fields: [vehicleId], references: [id])
-  leadId         String?
-  pickupAt       DateTime
-  returnAt       DateTime
-  actualPickupAt DateTime?
-  actualReturnAt DateTime?
-  assigneeId     String?
-  handoverId     String?
-  termsSnapshot  String // JSON: тариф и правила на момент согласования
-  quoteSnapshot  String // JSON: расчёт
-  services       String        @default("[]") // JSON [{code, qty}]
-  cancelReason   String?
-  closedAt       DateTime?
+  id               String         @id @default(cuid())
+  number           String         @unique
+  status           String // new | negotiation | confirmed | issued | returned | closed | cancelled | no_show
+  customerId       String
+  customer         Customer       @relation(fields: [customerId], references: [id])
+  vehicleId        String
+  vehicle          Vehicle        @relation(fields: [vehicleId], references: [id])
+  leadId           String?
+  pickupAt         DateTime
+  returnAt         DateTime
+  actualPickupAt   DateTime?
+  actualReturnAt   DateTime?
+  assigneeId       String?
+  handoverId       String?
+  termsSnapshot    String // JSON: тариф и правила на момент согласования
+  quoteSnapshot    String // JSON: расчёт
+  services         String         @default("[]") // JSON [{code, qty}]
+  cancelReason     String?
+  closedAt         DateTime?
   depositReleaseAt DateTime? // когда вернуть остаток залога (после проверки штрафов)
-  source         String        @default("crm") // site | crm
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  occupancies    Occupancy[]
-  events         OrderEvent[]
-  comments       OrderComment[]
-  inspections    Inspection[]
-  ledger         LedgerEntry[]
+  source           String         @default("crm") // site | crm
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  occupancies      Occupancy[]
+  events           OrderEvent[]
+  comments         OrderComment[]
+  inspections      Inspection[]
+  ledger           LedgerEntry[]
 }
 
 model OrderEvent {
@@ -272,12 +272,12 @@ model OrderComment {
 // ---------- Осмотры ----------
 
 model Inspection {
-  id          String           @id @default(cuid())
+  id          String            @id @default(cuid())
   orderId     String
-  order       RentalOrder      @relation(fields: [orderId], references: [id])
+  order       RentalOrder       @relation(fields: [orderId], references: [id])
   kind        String // pickup | return
   performedBy String
-  performedAt DateTime         @default(now())
+  performedAt DateTime          @default(now())
   mileageKm   Int
   fuelPercent Int
   checklist   String // JSON
@@ -310,8 +310,8 @@ model CustomerDocument {
 
 // Отправленные уведомления в Telegram: ключ не даёт прислать одно и то же дважды.
 model Notification {
-  key       String   @id // например «rem-pickup:<orderId>»
-  sentAt    DateTime @default(now())
+  key    String   @id // например «rem-pickup:<orderId>»
+  sentAt DateTime @default(now())
 }
 
 model Damage {
@@ -354,15 +354,15 @@ model LedgerPurge {
 }
 
 model WithholdRequest {
-  id           String    @id @default(cuid())
-  orderId      String
-  amount       Int
-  basis        String
-  status       String    @default("pending") // pending | approved | rejected
-  requestedBy  String
-  decidedBy    String?
-  decidedAt    DateTime?
-  createdAt    DateTime  @default(now())
+  id          String    @id @default(cuid())
+  orderId     String
+  amount      Int
+  basis       String
+  status      String    @default("pending") // pending | approved | rejected
+  requestedBy String
+  decidedBy   String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
 }
 
 // Индивидуальная цена аренды: ставка за сутки (с водителем — за час).
@@ -397,64 +397,64 @@ model AuditLog {
 
 // Автомобиль в продаже на сайте автосалона.
 model SaleCar {
-  id           String    @id @default(cuid())
-  slug         String    @unique
-  status       String    @default("draft") // draft | published | reserved | sold
-  supply       String    @default("stock") // stock — в наличии | transit — в пути | order — под заказ
-  etaAt        DateTime? // ожидаемая дата прибытия (в пути)
-  etaNote      String? // срок поставки текстом: «6–8 недель»
-  make         String
-  model        String
-  title        String
-  year         Int
-  mileageKm    Int       @default(0)
-  price        Float? // копейки (Float: цены продаж бывают больше 21 млн ₽ — предела Int); пусто — «цена по запросу»
-  priceVat     Boolean   @default(false) // цена с НДС — так и пишется в объявлении
-  bodyType     String    @default("sedan")
-  powerHp      Int?
-  engine       String? // «бензин, 3.0 л»
-  transmission String?
-  drive        String?
-  color        String? // цвет кузова
+  id            String     @id @default(cuid())
+  slug          String     @unique
+  status        String     @default("draft") // draft | published | reserved | sold
+  supply        String     @default("stock") // stock — в наличии | transit — в пути | order — под заказ
+  etaAt         DateTime? // ожидаемая дата прибытия (в пути)
+  etaNote       String? // срок поставки текстом: «6–8 недель»
+  make          String
+  model         String
+  title         String
+  year          Int
+  mileageKm     Int        @default(0)
+  price         Float? // копейки (Float: цены продаж бывают больше 21 млн ₽ — предела Int); пусто — «цена по запросу»
+  priceVat      Boolean    @default(false) // цена с НДС — так и пишется в объявлении
+  bodyType      String     @default("sedan")
+  powerHp       Int?
+  engine        String? // «бензин, 3.0 л»
+  transmission  String?
+  drive         String?
+  color         String? // цвет кузова
   colorInterior String? // цвет салона
-  description  String?
-  equipment    String? // JSON-массив строк
-  photos       String? // JSON-массив путей, первое — обложка
-  vin          String?
-  note         String? // внутренняя заметка, на сайте не показывается
-  sortOrder    Int       @default(0)
+  description   String?
+  equipment     String? // JSON-массив строк
+  photos        String? // JSON-массив путей, первое — обложка
+  vin           String?
+  note          String? // внутренняя заметка, на сайте не показывается
+  sortOrder     Int        @default(0)
   // Авито: off — не готовится | draft — черновик в CRM, на Авито не уходит | live — в файле автозагрузки
-  plate        String? // госномер (для Авито, если машина на учёте)
-  platePhoto   Boolean   @default(false) // последнее фото — с госномером: только для Авито, на сайте не показывается
-  avitoStatus  String    @default("off")
-  avito        String? // JSON: поля объявления по каталогу Авито (марка, поколение, модификация, цена…)
-  avitoSince   DateTime? // когда отправлено на Авито
-  yandex       Boolean   @default(false) // в прайс-листе Яндекс Бизнеса; от сайта не зависит
-  createdById  String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime?
-  deals        SaleDeal[]
+  plate         String? // госномер (для Авито, если машина на учёте)
+  platePhoto    Boolean    @default(false) // последнее фото — с госномером: только для Авито, на сайте не показывается
+  avitoStatus   String     @default("off")
+  avito         String? // JSON: поля объявления по каталогу Авито (марка, поколение, модификация, цена…)
+  avitoSince    DateTime? // когда отправлено на Авито
+  yandex        Boolean    @default(false) // в прайс-листе Яндекс Бизнеса; от сайта не зависит
+  createdById   String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime?
+  deals         SaleDeal[]
 }
 
 // Бронь или продажа машины из «Авто в продаже»: клиент, цена, кто оформил.
 // Активная сделка у машины одна; при «Вернуть в продажу» она отменяется, но остаётся в истории.
 model SaleDeal {
-  id            String    @id @default(cuid())
-  saleCarId     String
-  saleCar       SaleCar   @relation(fields: [saleCarId], references: [id], onDelete: Cascade)
-  kind          String // reserved — бронь | sold — продажа
-  status        String    @default("active") // active | done — бронь перешла в продажу | cancelled
-  customerId    String?
-  clientName    String
-  clientPhone   String // только цифры, 7XXXXXXXXXX
-  price         Float // копейки (Float — см. SaleCar.price)
-  priceVat      Boolean   @default(false)
-  buyer         String? // JSON: паспортные данные покупателя для ДКП
-  note          String?
-  managerId     String // кто поставил бронь или продажу
-  createdAt     DateTime  @default(now())
-  closedAt      DateTime?
-  closedById    String?
+  id          String    @id @default(cuid())
+  saleCarId   String
+  saleCar     SaleCar   @relation(fields: [saleCarId], references: [id], onDelete: Cascade)
+  kind        String // reserved — бронь | sold — продажа
+  status      String    @default("active") // active | done — бронь перешла в продажу | cancelled
+  customerId  String?
+  clientName  String
+  clientPhone String // только цифры, 7XXXXXXXXXX
+  price       Float // копейки (Float — см. SaleCar.price)
+  priceVat    Boolean   @default(false)
+  buyer       String? // JSON: паспортные данные покупателя для ДКП
+  note        String?
+  managerId   String // кто поставил бронь или продажу
+  createdAt   DateTime  @default(now())
+  closedAt    DateTime?
+  closedById  String?
 
   @@index([saleCarId, status])
 }
@@ -480,18 +480,18 @@ model ServiceItem {
 
 // Привязка аккаунта Telegram к сотруднику (вход в мини-приложение). Подтверждает владелец.
 model TelegramLink {
-  id          String    @id @default(cuid())
-  telegramId  String    @unique
-  username    String?
-  firstName   String?
-  lastName    String?
-  status      String    @default("pending") // pending | approved | rejected
-  userId      String?
-  decidedBy   String?
-  decidedAt   DateTime?
-  lastSeenAt  DateTime?
-  blockedAt   DateTime? // бот не может писать этому человеку (не разрешил или заблокировал)
-  createdAt   DateTime  @default(now())
+  id         String    @id @default(cuid())
+  telegramId String    @unique
+  username   String?
+  firstName  String?
+  lastName   String?
+  status     String    @default("pending") // pending | approved | rejected
+  userId     String?
+  decidedBy  String?
+  decidedAt  DateTime?
+  lastSeenAt DateTime?
+  blockedAt  DateTime? // бот не может писать этому человеку (не разрешил или заблокировал)
+  createdAt  DateTime  @default(now())
 }
 
 // Файлы документов автомобиля (ПТС, СТС, полисы, договоры…) — для машин проката и машин в продаже.
@@ -509,4 +509,178 @@ model CarFile {
   createdAt  DateTime @default(now())
 
   @@index([carType, carId])
+}
+
+// ---------- AI-менеджер (docs/ai-manager) ----------
+// Единая платформа для всех каналов: Telegram, Instagram, позже Авито, WhatsApp, чат сайта.
+// Таблицы только добавляются; существующие (Customer, Lead) используются как есть.
+
+model AiContact {
+  id            String           @id @default(cuid())
+  channel       String // tg | ig | avito | wa | web
+  externalId    String // id пользователя в канале
+  username      String?
+  name          String?
+  profileUrl    String?
+  customerId    String? // клиент CRM, когда известен телефон или связь
+  phone         String? // 7XXXXXXXXXX или международный в цифрах
+  consentAt     DateTime? // согласие на обработку данных
+  consentText   String? // версия текста согласия
+  language      String?
+  memory        String? // JSON: что известно о клиенте (потребности, машина, бюджет…)
+  blockedAt     DateTime? // спам или бот: не отвечаем
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  conversations AiConversation[]
+
+  @@unique([channel, externalId])
+  @@index([customerId])
+  @@index([phone])
+}
+
+model AiConversation {
+  id            String      @id @default(cuid())
+  contactId     String
+  contact       AiContact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  channel       String // tg | ig | …
+  subtype       String // direct | comment | button | discussion
+  threadKey     String      @unique // канал + чат/ветка — одна переписка
+  source        String? // JSON: публикация, Reels, Stories, deep link
+  intent        String? // основное намерение (lib/ai/intents.ts)
+  direction     String? // rental | sales | service
+  priority      String? // hot | warm | cold
+  mode          String? // свой режим диалога; пусто — по настройкам канала
+  handoffBy     String? // сотрудник, перехвативший диалог; пусто — ведёт AI
+  handoffAt     DateTime?
+  handoffReason String?
+  leadId        String? // заявка в CRM
+  summary       String? // резюме для менеджера
+  lastInAt      DateTime? // последнее сообщение клиента (окно ответа платформы)
+  lastOutAt     DateTime?
+  status        String      @default("open") // open | closed | spam
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  messages      AiMessage[]
+
+  @@index([leadId])
+  @@index([updatedAt])
+}
+
+model AiMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // client | ai | staff | note (внутренний комментарий) | system
+  text           String?
+  attachments    String? // JSON
+  externalId     String? // id сообщения в канале — защита от повторной обработки
+  status         String         @default("done") // done | draft | queued | sent | failed | rejected
+  authorId       String? // сотрудник
+  meta           String? // JSON: модель, токены, инструменты, причина отклонения
+  createdAt      DateTime       @default(now())
+
+  @@unique([conversationId, externalId])
+  @@index([conversationId, createdAt])
+}
+
+model AiJob {
+  id        String    @id @default(cuid())
+  kind      String // reply | send | crm | kb_sync | …
+  key       String? // очередь по ключу: задачи одного диалога выполняются по порядку
+  payload   String // JSON
+  status    String    @default("pending") // pending | running | done | failed
+  attempts  Int       @default(0)
+  runAt     DateTime  @default(now())
+  lockedAt  DateTime?
+  error     String?
+  dedupe    String?   @unique // одно событие — одна задача
+  createdAt DateTime  @default(now())
+  doneAt    DateTime?
+
+  @@index([status, runAt])
+  @@index([key, status])
+}
+
+model AiAlert {
+  id             String    @id @default(cuid())
+  kind           String // negative | complaint | threat | injection | error
+  level          String // low | medium | high | critical
+  channel        String?
+  conversationId String?
+  text           String // оригинальный текст
+  url            String? // публикация или комментарий
+  explanation    String?
+  recommendation String?
+  status         String    @default("new") // new | in_progress | closed
+  closedBy       String?
+  closedAt       DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([status, createdAt])
+}
+
+model AiPrompt {
+  id        String   @id @default(cuid())
+  section   String // role | style | goals | phone | comments | negative | leads | handoff | forbidden | examples | scenario
+  scope     String   @default("all") // all | tg | ig | sales | rental | service | buyout
+  version   Int
+  text      String
+  active    Boolean  @default(true)
+  authorId  String?
+  createdAt DateTime @default(now())
+
+  @@unique([section, scope, version])
+  @@index([section, scope, active])
+}
+
+model AiSetting {
+  key       String   @id
+  value     String // JSON
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+model KbDoc {
+  id        String    @id @default(cuid())
+  title     String
+  kind      String // manual | file | url | catalog
+  source    String? // имя файла или адрес страницы
+  text      String
+  priority  Int       @default(0)
+  status    String    @default("pending") // pending | ready | error
+  error     String?
+  syncedAt  DateTime?
+  reviewAt  DateTime? // после этой даты сведения считаются устаревшими — AI предлагает уточнить у специалиста
+  authorId  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  chunks    KbChunk[]
+}
+
+model KbChunk {
+  id        String  @id @default(cuid())
+  docId     String
+  doc       KbDoc   @relation(fields: [docId], references: [id], onDelete: Cascade)
+  idx       Int
+  text      String
+  embedding String? // JSON-массив чисел
+  model     String?
+
+  @@index([docId])
+}
+
+model AiUsage {
+  id        String   @id @default(cuid())
+  day       String // ГГГГ-ММ-ДД (Москва)
+  provider  String
+  model     String
+  purpose   String // reply | analyze | embed | test
+  channel   String   @default("") // пусто — без канала
+  calls     Int      @default(0)
+  tokensIn  Int      @default(0)
+  tokensOut Int      @default(0)
+  costKop   Int      @default(0) // копейки
+  updatedAt DateTime @updatedAt
+
+  @@unique([day, provider, model, purpose, channel])
 }

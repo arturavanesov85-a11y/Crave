@@ -31,3 +31,8 @@ export const siteTabs = (user: SessionUser): Tab[] => [
 
 /** Страницы заявок, открытые из списка, тоже относятся к разделу «Заявки». */
 export const LEAD_PATHS = ['/crm/leads', '/crm/sales', '/crm/service-desk', '/crm/requests'];
+
+export const aiTabs = (user: SessionUser): Tab[] => [
+  ...(can(user, 'ai.dialogs') || can(user, 'ai.manage') ? [{ href: '/crm/ai', label: 'Обзор и настройки' }] : []),
+  ...(can(user, 'ai.manage') ? [{ href: '/crm/ai/prompts', label: 'Инструкции' }, { href: '/crm/ai/kb', label: 'База знаний' }, { href: '/crm/ai/sandbox', label: 'Песочница' }] : []),
+];

@@ -17,7 +17,7 @@ const config: NextConfig = {
   // только при перезапуске — пока идёт сборка, работающий сайт не теряет свои файлы.
   distDir: process.env.NEXT_DIST_DIR || '.next',
   // Эти пакеты читают свои файлы с диска (декодер HEIC, шрифты PDF, Excel) — грузятся из node_modules как есть.
-  serverExternalPackages: ['heic-decode', 'libheif-js', 'pdfkit', 'exceljs'],
+  serverExternalPackages: ['heic-decode', 'libheif-js', 'pdfkit', 'exceljs', 'unpdf'],
   // Логотип и фото с сайта лежат в public и по умолчанию не кешируются браузером (max-age=0):
   // при каждом заходе они скачивались заново. Имена этих файлов меняются редко — неделя в кеше.
   async headers() {
