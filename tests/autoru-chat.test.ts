@@ -22,6 +22,12 @@ describe('чаты Авто.ру', () => {
   beforeAll(clean);
   afterAll(clean);
 
+  it('ChatId в адресе как ?key= (так шлёт настоящий Авто.ру — без chat_id)', async () => {
+    const r = await POST(new Request(`http://x/api/autoru/chat?key=${process.env.AUTORU_CHAT_ID}`, { method: 'POST', body: '{}' }));
+    expect(r.status).toBe(200);
+    expect((await POST(new Request('http://x/api/autoru/chat', { method: 'POST', body: '{}' }))).status).toBe(403);
+  });
+
   it('без верного ChatId — 403', async () => {
     expect((await hook('wrong', msg(`${uid}-0`, 'привет'))).status).toBe(403);
   });

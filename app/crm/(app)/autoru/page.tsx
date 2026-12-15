@@ -31,9 +31,9 @@ export default async function AutoruPage() {
         <p className="text-2 small">Кабинет Авто.ру → «Настройки» → «Чаты» → «Подключить чаты» → «Добавить свой». Название канала — любое, например «CRAVE CRM». Скопируйте сюда два поля ниже и нажмите «Подключить».</p>
         {autoruChatConfigured() ? (
           <>
-            <CopyLink label="URL для webhooks" url={`${base}/api/autoru/chat`} open={false} />
+            <CopyLink label="URL для webhooks" url={`${base}/api/autoru/chat?key=${encodeURIComponent(autoruChatId())}`} open={false} />
             <CopyLink label="ChatId" url={autoruChatId()} open={false} />
-            <p className="muted small">ChatId — секретный ключ канала: по нему CRM узнаёт сообщения от Авто.ру. Не пересылайте его посторонним.</p>
+            <p className="muted small">ChatId — секретный ключ канала: по нему CRM узнаёт сообщения от Авто.ру. Он есть и в адресе для webhooks — не пересылайте их посторонним.</p>
           </>
         ) : <p className="warn small">На сервере не задан AUTORU_CHAT_ID — чаты пока не подключить.</p>}
         <p className="small">Каждое новое обращение — заявка в «Продажах» с источником «Авто.ру», покупателю уходит автоответ, сотрудникам продаж — уведомление в Telegram. Ответить можно прямо из заявки. Телефон Авто.ру в чатах не передаёт — его нужно спросить у покупателя.</p>
