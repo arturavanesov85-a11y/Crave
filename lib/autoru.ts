@@ -110,7 +110,7 @@ export async function autoruMatch(car: { make: string; model: string; year: numb
 
 // ---------- Объявление ----------
 
-type Car = { id: string; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null; supply: string; status: string };
+type Car = { id: string; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null; supply: string; status: string; plate?: string | null; platePhoto?: boolean };
 
 const OWNERS: Record<string, string> = { '1': 'Один владелец', '2': 'Два владельца', '3': 'Три владельца', '4+': 'Четыре и более' };
 // Цвета Авто.ру — как у Авито, но без «ё».
@@ -127,6 +127,7 @@ export function autoruProblems(car: Car, match: AutoruMatch) {
   if (!autoruColor(car.color)) p.push('цвет кузова не из списка');
   if (!OWNERS[avitoExtra(car).owners]) p.push('не указано число владельцев');
   if (!JSON.parse(car.photos || '[]').length) p.push('нет фото');
+  if (car.plate && !car.platePhoto) p.push('машина на учёте: добавьте последним фото с госномером и отметьте «Последнее фото — только для Авито и Авто.ру»');
   return p;
 }
 
@@ -140,11 +141,17 @@ export function autoruDescription(car: Pick<Car, 'description' | 'equipment' | '
   return [car.description ?? '', eq.join('\n')].map((s) => s.trim()).filter(Boolean).join('\n\n').slice(0, 29000);
 }
 
+/** Фото для Авто.ру (до 40). Как на Авито: если последнее фото — с госномером, оно всегда попадает в объявление. */
+export function autoruPhotos(car: { photos: string | null; platePhoto?: boolean }) {
+  const all = JSON.parse(car.photos || '[]') as string[];
+  return car.platePhoto && all.length > 40 ? [...all.slice(0, 39), ...all.slice(-1)] : all.slice(0, 40);
+}
+
 /** Один элемент <car> фида. photoUrl — абсолютный адрес JPEG для каждого фото. */
 export function autoruCarXml(car: Car, mod: AutoruMod, photoUrl: (p: string) => string) {
   const x = avitoExtra(car);
   const doors = Number((mod.body.match(/(\d) дв/) || [])[1]) || 0;
-  const photos = (JSON.parse(car.photos || '[]') as string[]).slice(0, 40);
+  const photos = autoruPhotos(car);
   return [
     '<car>',
     tag('mark_id', mod.mark), tag('folder_id', mod.folder), tag('modification_id', mod.modification), tag('body_type', mod.body),

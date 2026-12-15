@@ -101,7 +101,7 @@ export async function avitoProblems(car: Pick<Car, 'mileageKm' | 'vin' | 'price'
   if (!ad.owners) p.push('не указано число владельцев');
   if (!JSON.parse(car.photos || '[]').length) p.push('нет фото');
   if (!avitoDescription(ad.description || '', car.equipment)) p.push('нет описания и комплектации');
-  if (car.plate && !car.platePhoto) p.push('машина на учёте: добавьте последним фото с госномером и отметьте «Последнее фото — только для Авито»');
+  if (car.plate && !car.platePhoto) p.push('машина на учёте: добавьте последним фото с госномером и отметьте «Последнее фото — только для Авито и Авто.ру»');
   return p;
 }
 

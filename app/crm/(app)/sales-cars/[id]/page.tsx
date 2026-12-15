@@ -65,8 +65,8 @@ export default async function EditSaleCar({ params }: { params: Promise<{ id: st
           <div className="grow"><PhotoInput required label="Добавить фото — можно несколько сразу. Первое фото — обложка; новые встают в конец." /></div>
         </ActionForm>
         {photos.length > 1 ? (
-          <ActionForm action={saleCarPhotoAction} hidden={{ id: car.id, op: 'platePhoto', on: car.platePhoto ? '0' : '1' }} submit={car.platePhoto ? 'Показывать последнее фото на сайте' : 'Последнее фото — только для Авито'} variant="quiet" className="wrap-row" style={{ gap: 8, alignItems: 'center' }}>
-            <span className="small">{car.platePhoto ? <><span className="tag avito-tag">Только Авито</span> Последнее фото (с госномером) уходит только на Авито, на сайте и в КП его нет.</> : <span className="muted">Если машина на учёте, Авито требует фото с госномером: загрузите его последним и нажмите кнопку — на сайте оно не появится.</span>}</span>
+          <ActionForm action={saleCarPhotoAction} hidden={{ id: car.id, op: 'platePhoto', on: car.platePhoto ? '0' : '1' }} submit={car.platePhoto ? 'Показывать последнее фото на сайте' : 'Последнее фото — только для Авито и Авто.ру'} variant="quiet" className="wrap-row" style={{ gap: 8, alignItems: 'center' }}>
+            <span className="small">{car.platePhoto ? <><span className="tag avito-tag">Только Авито и Авто.ру</span> Последнее фото (с госномером) уходит только на Авито и Авто.ру, на сайте и в КП его нет.</> : <span className="muted">Если машина на учёте, нужно фото с госномером для Авито и Авто.ру: загрузите его последним и нажмите кнопку — на сайте оно не появится.</span>}</span>
           </ActionForm>
         ) : null}
       </section>

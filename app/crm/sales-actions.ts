@@ -158,9 +158,9 @@ export async function saleCarPhotoAction(_: ActionState, fd: FormData): Promise<
     }
     if (str(fd, 'op') === 'platePhoto') {
       const on = str(fd, 'on') === '1';
-      if (on && photos.length < 2) throw new Error('Нужно хотя бы два фото: последнее уйдёт только на Авито');
+      if (on && photos.length < 2) throw new Error('Нужно хотя бы два фото: последнее уйдёт только на Авито и Авто.ру');
       await db.saleCar.update({ where: { id: car.id }, data: { platePhoto: on, updatedAt: new Date() } });
-      return on ? 'Последнее фото — только для Авито, на сайте скрыто' : 'Последнее фото снова показывается на сайте';
+      return on ? 'Последнее фото — только для Авито и Авто.ру, на сайте скрыто' : 'Последнее фото снова показывается на сайте';
     }
     if (str(fd, 'op') === 'reorder') {
       const order = reorder(photos, str(fd, 'order'));

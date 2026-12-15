@@ -13,3 +13,16 @@ describe('источники заявок', () => {
     expect(isChannel('hack')).toBe(false);
   });
 });
+
+import { autoruPhotos } from '@/lib/autoru';
+describe('фото для Авто.ру', () => {
+  const many = JSON.stringify(Array.from({ length: 45 }, (_, i) => `/p${i}.webp`));
+  it('машина на учёте: последнее фото с госномером всегда в объявлении', () => {
+    const p = autoruPhotos({ photos: many, platePhoto: true });
+    expect(p).toHaveLength(40);
+    expect(p.at(-1)).toBe('/p44.webp');
+  });
+  it('без отметки — первые 40', () => {
+    expect(autoruPhotos({ photos: many, platePhoto: false }).at(-1)).toBe('/p39.webp');
+  });
+});
