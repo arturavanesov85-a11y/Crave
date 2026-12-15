@@ -23,7 +23,9 @@ export async function leadTabs(user: SessionUser): Promise<Tab[]> {
   ];
 }
 
-export const platformTabs = (user: SessionUser): Tab[] => (yandexAccess(user) ? [{ href: '/crm/avito', label: 'Авито' }, { href: '/crm/yandex', label: 'Яндекс' }] : []);
+export const platformTabs = (user: SessionUser): Tab[] => (yandexAccess(user)
+  ? [{ href: '/crm/avito', label: 'Авито' }, ...(can(user, 'sales.catalog') ? [{ href: '/crm/autoru', label: 'Авто.ру' }] : []), { href: '/crm/yandex', label: 'Яндекс' }]
+  : []);
 
 export const siteTabs = (user: SessionUser): Tab[] => [
   ...(can(user, 'sales.catalog') ? [{ href: '/crm/sales-site', label: 'Сайт салона' }] : []),

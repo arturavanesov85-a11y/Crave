@@ -22,8 +22,18 @@ export async function autoruCatalog() {
   return cache;
 }
 
-/** Выбор Авто.ру в карточке: on — машина в фиде; pick — tech_param_id, выбранный вручную. */
-export type AutoruSet = { on?: boolean; since?: string; pick?: string };
+/** Выбор Авто.ру в карточке: on — машина в фиде; pick — tech_param_id, выбранный вручную; url — ссылка на объявление. */
+export type AutoruSet = { on?: boolean; since?: string; pick?: string; url?: string };
+
+/** Ссылка на объявление Авто.ру: только auto.ru, без лишнего после адреса объявления. */
+export function autoruAdUrl(raw: string) {
+  const s = raw.trim();
+  if (!s) return '';
+  let u: URL;
+  try { u = new URL(s); } catch { return null; }
+  if (u.protocol !== 'https:' || !/^(m\.|www\.)?auto\.ru$/.test(u.hostname)) return null;
+  return `https://auto.ru${u.pathname}`;
+}
 export function autoruSet(car: { avito: string | null }): AutoruSet {
   try { return (car.avito ? JSON.parse(car.avito).autoru : null) ?? {}; } catch { return {}; }
 }

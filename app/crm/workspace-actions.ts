@@ -142,6 +142,25 @@ export async function requestNoteAction(_: ActionState, fd: FormData): Promise<A
   });
 }
 
+/** Ответ покупателю в чат Авто.ру прямо из заявки. */
+export async function autoruReplyAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const lead = await db.lead.findUnique({ where: { id: str(fd, 'id') } });
+    if (!lead) throw new Error('Заявка не найдена');
+    const user = await currentUser();
+    if (!user) throw new Forbidden('Сессия истекла — войдите снова');
+    if (!can(user, `leads.${lead.direction}` as Perm)) throw new Forbidden();
+    const text = str(fd, 'text').slice(0, 3000);
+    if (!text) throw new Error('Пустое сообщение');
+    const { leadAutoruChat, sendAutoruMessage } = await import('@/lib/autoru-chat');
+    const chat = leadAutoruChat(lead.payload);
+    if (!chat) throw new Error('Заявка не из Авто.ру');
+    await sendAutoruMessage(chat.user, text);
+    await db.leadNote.create({ data: { leadId: lead.id, authorId: user.id, kind: 'autoru_out', text } });
+    return 'Отправлено в чат Авто.ру';
+  });
+}
+
 /** Ответ покупателю в чат Авито прямо из заявки. */
 export async function avitoReplyAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {

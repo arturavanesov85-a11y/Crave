@@ -48,5 +48,6 @@ export const LEAD_KIND: Record<string, string> = {
   service_request: 'Запись в сервис',
   manual: 'Создана в CRM',
   avito_message: 'Сообщение с Авито',
+  autoru_message: 'Сообщение с Авто.ру',
   ai_chat: 'Диалог с AI-менеджером',
 };

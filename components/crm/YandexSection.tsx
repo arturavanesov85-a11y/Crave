@@ -3,9 +3,10 @@ import { yandexAction } from '@/app/crm/platform-actions';
 import { ActionForm } from '@/components/crm/ActionForm';
 import { PlatformTags } from '@/components/crm/PlatformTags';
 import { yandexPlatform } from '@/lib/yandex';
+import { yandexCards } from '@/lib/yandex-card';
 
-export function YandexSection({ kind, id, on, problem, onSite, canWrite = true }: { kind: 'rental' | 'sale'; id: string; on: boolean; problem: string | null; onSite: boolean; canWrite?: boolean }) {
-  const tag = yandexPlatform(on, problem);
+export async function YandexSection({ kind, id, on, problem, onSite, canWrite = true }: { kind: 'rental' | 'sale'; id: string; on: boolean; problem: string | null; onSite: boolean; canWrite?: boolean }) {
+  const tag = yandexPlatform(on, problem, (await yandexCards())[kind]);
   return (
     <section className="card pad stack" style={{ gap: 8 }}>
       <div className="wrap-row" style={{ gap: 8, alignItems: 'center' }}>

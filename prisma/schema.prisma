@@ -43,6 +43,7 @@ model Customer {
   channel        String? // откуда клиент пришёл впервые: site | avito | crm | … (lib/channels.ts)
   avitoUserId    String?             @unique // покупатель на Авито
   avitoProfile   String? // ссылка на профиль покупателя на Авито
+  autoruUserId   String? // покупатель на Авто.ру (id из чата); без @unique — колонка добавляется на сервере без вопросов
   email          String?
   birthDate      DateTime?
   drivingSince   DateTime? // дата начала водительского стажа

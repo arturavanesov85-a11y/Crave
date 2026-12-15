@@ -6,6 +6,7 @@ import { autoruMatch, autoruProblems, autoruSet } from '@/lib/autoru';
 import { autoruPlatform } from '@/components/crm/AutoruSection';
 import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
 import { saleYandexProblem, yandexPlatform } from '@/lib/yandex';
+import { yandexCards } from '@/lib/yandex-card';
 import { db, json } from '@/lib/db';
 import { fmtDate } from '@/lib/dates';
 import { rub } from '@/lib/money';
@@ -23,6 +24,7 @@ export default async function SaleCars() {
   const managers = new Map((await db.user.findMany({ where: { id: { in: managerIds } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
 
   const ads = await avitoAds('sales');
+  const cards = await yandexCards();
 
   const rows: Row[] = await Promise.all(cars.map(async (c) => {
     const d = c.deals[0];
@@ -30,7 +32,7 @@ export default async function SaleCars() {
     if (c.supply === 'stock' && ['published', 'reserved'].includes(c.status)) platforms.push({ name: 'Сайт', title: 'Открыть на сайте автосалона', href: `${DIRECTION_URLS.sales.replace(/\/$/, '')}/${c.slug}` });
     const sent = c.avitoStatus === 'live', sold = c.status === 'sold', avitoId = avitoExtra(c).avitoId;
     const avito = avitoPlatform({ sent, sold, problems: sent && !sold ? await avitoProblems(c, adFromCar(c)) : [], ad: findAd(ads, saleAdId(c), avitoId), avitoId });
-    const yandex = sold ? null : yandexPlatform(c.yandex, saleYandexProblem(c));
+    const yandex = sold ? null : yandexPlatform(c.yandex, saleYandexProblem(c), cards.sale);
     const aSet = autoruSet(c);
     const autoru = sold || !aSet.on ? null : autoruPlatform(aSet, autoruProblems(c, await autoruMatch(c)));
     platforms.push(...[avito, autoru, yandex].filter((p) => p !== null));

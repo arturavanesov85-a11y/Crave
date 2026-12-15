@@ -35,3 +35,23 @@ export async function yandexAction(_: ActionState, fd: FormData): Promise<Action
     return { error: e instanceof Error ? e.message : 'Не удалось сохранить' };
   }
 }
+
+/** Ссылка на карточку компании в Яндекс Картах (прокат / салон) — «Яндекс» в списках машин становится ссылкой. */
+export async function yandexCardAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const user = await currentUser();
+    if (!user) throw new Forbidden('Сессия истекла — войдите снова');
+    const kind = fd.get('kind') === 'rental' ? 'rental' : 'sale';
+    if (!can(user, kind === 'rental' ? 'fleet.write' : 'sales.catalog')) throw new Forbidden();
+    const { YANDEX_CARD_KEY, yandexCardUrl } = await import('@/lib/yandex-card');
+    const value = yandexCardUrl(String(fd.get('url') ?? ''));
+    if (value === null) throw new Error('Нужна ссылка на карточку компании в Яндекс Картах (https://yandex.ru/maps/org/…)');
+    const key = YANDEX_CARD_KEY[kind];
+    await db.siteSetting.upsert({ where: { key }, update: { value, updatedBy: user.id }, create: { key, value, updatedBy: user.id } });
+    await audit(db, user.id, 'settings.yandex_card', 'setting', key, { value });
+    revalidatePath('/crm', 'layout');
+    return { ok: value ? 'Ссылка сохранена' : 'Ссылка убрана' };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Не удалось сохранить' };
+  }
+}

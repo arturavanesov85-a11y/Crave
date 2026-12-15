@@ -12,6 +12,7 @@ import { LEAD_KIND, STAGES, WS, stageOf, type WsDirection } from '@/lib/workspac
 import { ActionDialog, ActionForm } from '@/components/crm/ActionForm';
 import { requestNoteAction, requestStageAction, requestUpdateAction } from '../../../workspace-actions';
 import { AvitoChat } from '@/components/crm/AvitoChat';
+import { AutoruChat } from '@/components/crm/AutoruChat';
 import { ChannelTag } from '@/components/crm/ChannelTag';
 
 export const metadata = { title: 'Заявка' };
@@ -99,6 +100,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
       </section>
 
       <AvitoChat lead={lead} />
+      <AutoruChat lead={lead} notes={lead.notes} />
 
       <div className="cols">
         <section className="main card pad stack">
@@ -143,7 +145,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               {lead.notes.map((n) => (
                 <li key={n.id} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
                   <span className="muted small">{fmtDateTime(n.createdAt)} · {n.authorId ? name(n.authorId) : 'система'}</span>
-                  <span className={n.kind === 'comment' ? '' : 'text-2 small'} style={{ whiteSpace: 'pre-line' }}>{n.text}</span>
+                  <span className={n.kind === 'comment' ? '' : 'text-2 small'} style={{ whiteSpace: 'pre-line' }}>{n.kind === 'autoru_in' ? `Авто.ру, ${lead.name}: ` : n.kind === 'autoru_out' ? 'Ответ в Авто.ру: ' : ''}{n.text}</span>
                 </li>
               ))}
             </ul>

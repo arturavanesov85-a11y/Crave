@@ -272,3 +272,9 @@ export async function notifyAvitoMessage(leadId: string, chatId: string, buyer: 
   const { avitoChatUrl } = await import('./avito-api');
   await deliver('staff', to, `<b>${acc === 'rental' ? 'Авито, прокат' : 'Авито'}: ${isNew ? 'новая заявка' : 'новое сообщение'}</b>\n${esc(buyer)}${item ? `\n${esc(item)}` : ''}\n«${esc(text.slice(0, 800))}»`, [[{ text: 'Открыть заявку', url: appUrl(acc === 'rental' ? `/crm/leads/${leadId}` : `/crm/requests/${leadId}`) }, { text: 'Чат на Авито', url: avitoChatUrl(chatId) }]]);
 }
+
+/** Сообщение из чата Авто.ру — сотрудникам продаж: новая заявка или новое сообщение в существующей. */
+export async function notifyAutoruMessage(leadId: string, buyer: string, item: string | null, text: string, isNew: boolean, itemUrl?: string | null) {
+  const to = await staffWith(['leads.sales']);
+  await deliver('staff', to, `<b>Авто.ру: ${isNew ? 'новая заявка' : 'новое сообщение'}</b>\n${esc(buyer)}${item ? `\n${esc(item)}` : ''}\n«${esc(text.slice(0, 800))}»`, [[{ text: 'Открыть заявку', url: appUrl(`/crm/requests/${leadId}`) }, ...(itemUrl ? [{ text: 'Объявление на Авто.ру', url: itemUrl }] : [])]]);
+}

@@ -15,9 +15,12 @@ export type YandexOffer = { id: string; category: 1 | 2; available: boolean; nam
 /** Почему машина салона не попадёт в прайс-лист. */
 export const saleYandexProblem = (c: { price: number | null; supply: string }) => (c.supply !== 'stock' ? 'Яндексу отдаём только машины в наличии' : !c.price ? 'нет цены' : null);
 
-export function yandexPlatform(on: boolean, problem: string | null): Platform | null {
+export function yandexPlatform(on: boolean, problem: string | null, card?: string | null): Platform | null {
   if (!on) return null;
-  return problem ? { name: 'Яндекс', label: 'Яндекс: не уходит', title: problem, bad: true } : { name: 'Яндекс', title: 'В прайс-листе для Яндекс Бизнеса' };
+  const href = card || undefined;
+  return problem
+    ? { name: 'Яндекс', label: 'Яндекс: не уходит', title: problem, bad: true, href }
+    : { name: 'Яндекс', title: href ? 'В прайс-листе. Открыть карточку компании в Яндексе' : 'В прайс-листе для Яндекс Бизнеса. Ссылку на карточку можно указать в «Площадки → Яндекс»', href };
 }
 
 export const CATEGORIES = { 1: 'Аренда автомобилей', 2: 'Продажа автомобилей' } as const;

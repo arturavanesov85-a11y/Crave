@@ -9,6 +9,9 @@ import { yandexAccess } from '@/lib/permissions';
 import { yandexOffers } from '@/lib/yandex-offers';
 import { rentalAvito, rentModification } from '@/lib/avito-rental';
 import { ProkatPrices } from './ProkatPrices';
+import { ActionForm } from '@/components/crm/ActionForm';
+import { yandexCardAction } from '@/app/crm/platform-actions';
+import { yandexCards } from '@/lib/yandex-card';
 import { YandexPicker } from './YandexPicker';
 
 export const metadata = { title: 'Яндекс' };
@@ -21,6 +24,7 @@ export default async function YandexPage() {
   const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`;
   const base = DIRECTION_URLS.rental.startsWith('http') ? DIRECTION_URLS.rental.replace(/\/$/, '') : origin;
   const offers = await yandexOffers(origin, only);
+  const cards = await yandexCards();
   const rows = offers.map((o) => ({
     id: o.id, category: o.category, name: o.name, available: o.available, on: o.on,
     price: `${o.price.toLocaleString('ru-RU')} ₽${o.unit ? ` / ${o.unit}` : ''}`,
@@ -44,6 +48,18 @@ export default async function YandexPage() {
         <p className="warn small">Новый файл заменяет прежний прайс-лист карточки целиком: машины, которых в нём нет, из карточки пропадут.</p>
         {rows.length ? <YandexPicker rows={rows} /> : <p className="muted">Нет размещённых машин с ценой.</p>}
         <p className="muted small">Сразу отмечены машины, у которых в карточке нажато «Отправить в Яндекс». Остальные можно отметить здесь — на один файл. Машины салона без цены Яндекс не публикует.</p>
+      </section>
+      <section className="card pad stack" style={{ gap: 10 }}>
+        <h2>Карточка компании в Яндексе</h2>
+        <p className="text-2 small">Откройте свою организацию в Яндекс Картах и скопируйте адрес страницы. Тогда «Яндекс» в списках машин и в карточках станет ссылкой на неё — там видно прайс-лист.</p>
+        {(['rental', 'sale'] as const).filter((k) => only === 'all' || (k === 'rental' ? only === 'rental' : only === 'sale')).map((k) => (
+          <ActionForm key={k} action={yandexCardAction} hidden={{ kind: k }} submit="Сохранить" variant="quiet" keepValues className="wrap-row" style={{ gap: 8, alignItems: 'flex-end' }}>
+            <label className="field" style={{ flex: '1 1 360px' }}>{k === 'rental' ? 'Прокат' : 'Салон'}
+              <input className="input" name="url" defaultValue={cards[k] ?? ''} placeholder="https://yandex.ru/maps/org/…" />
+            </label>
+            {cards[k] ? <a className="btn btn-quiet btn-sm" href={cards[k]!} target="_blank" rel="noreferrer">Открыть</a> : null}
+          </ActionForm>
+        ))}
       </section>
       <section className="card pad stack" style={{ gap: 14 }}>
         <h2>Ссылки для автоматической загрузки</h2>

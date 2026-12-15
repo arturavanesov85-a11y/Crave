@@ -3,7 +3,7 @@
 // Ссылка с кнопкой «Скопировать».
 import { useRef, useState } from 'react';
 
-export function CopyLink({ label, url }: { label: string; url: string }) {
+export function CopyLink({ label, url, open = true }: { label: string; url: string; open?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   const [done, setDone] = useState(false);
   const copy = async () => {
@@ -18,7 +18,7 @@ export function CopyLink({ label, url }: { label: string; url: string }) {
       <div className="wrap-row" style={{ gap: 8 }}>
         <input ref={ref} className="input" readOnly value={url} aria-label={label} onFocus={(e) => e.target.select()} style={{ flex: '1 1 260px', minHeight: 38 }} />
         <button type="button" className="btn btn-primary btn-sm" onClick={copy}>{done ? 'Скопировано' : 'Скопировать'}</button>
-        <a className="btn btn-quiet btn-sm" href={url} target="_blank" rel="noreferrer">Открыть</a>
+        {open ? <a className="btn btn-quiet btn-sm" href={url} target="_blank" rel="noreferrer">Открыть</a> : null}
       </div>
     </div>
   );

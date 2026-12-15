@@ -319,7 +319,7 @@ function autoruKeep(old: string | null, modification: string, generation: string
 export async function saleCarAutoruAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
     const user = await guard();
-    const { autoruMatch, autoruProblems, autoruSet } = await import('@/lib/autoru');
+    const { autoruAdUrl, autoruMatch, autoruProblems, autoruSet } = await import('@/lib/autoru');
     const car = await db.saleCar.findUnique({ where: { id: str(fd, 'id') } });
     if (!car) throw new Error('Автомобиль не найден');
     const cur = JSON.parse(car.avito || '{}');
@@ -333,6 +333,13 @@ export async function saleCarAutoruAction(_: ActionState, fd: FormData): Promise
       await save({ ...set, pick: pick || undefined });
       await audit(db, user.id, 'salecar.autoru', 'salecar', car.id, { pick });
       return pick ? 'Модификация Авто.ру выбрана' : 'Вернули автоподбор';
+    }
+    if (intent === 'url') {
+      const url = autoruAdUrl(str(fd, 'url'));
+      if (url === null) throw new Error('Нужна ссылка на объявление с сайта auto.ru');
+      await save({ ...set, url: url || undefined });
+      await audit(db, user.id, 'salecar.autoru', 'salecar', car.id, { url });
+      return url ? 'Ссылка на объявление сохранена' : 'Ссылка убрана';
     }
     if (intent === 'unpublish') {
       await save({ ...set, on: false, since: undefined });

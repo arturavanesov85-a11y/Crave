@@ -4,6 +4,7 @@ import type { Platform } from '@/components/crm/PlatformTags';
 import { rentalAvito } from '@/lib/avito-rental';
 import { avitoAds, avitoPlatform, findAd } from '@/lib/avito-status';
 import { yandexPlatform } from '@/lib/yandex';
+import { yandexCards } from '@/lib/yandex-card';
 import { db, json } from '@/lib/db';
 import { fmtDateTime } from '@/lib/dates';
 import { isActive, isOverdue } from '@/lib/booking';
@@ -31,6 +32,7 @@ export default async function Vehicles() {
 
   const avito = new Map((await rentalAvito()).cars.map((c) => [c.v.id, c]));
   const ads = await avitoAds('rental');
+  const cards = await yandexCards();
   const site = DIRECTION_URLS.rental.replace(/\/$/, '');
 
   const rows: VehicleRow[] = vehicles.map((v) => {

@@ -8,7 +8,10 @@ type Action = (prev: { error?: string; ok?: string } | undefined, fd: FormData) 
 
 export function autoruPlatform(set: AutoruSet, problems: string[]): Platform | null {
   if (!set.on) return null;
-  return problems.length ? { name: 'Авто.ру', label: 'Авто.ру: не уходит', title: problems.join('; '), bad: true } : { name: 'Авто.ру', title: 'В файле для Авто.ру' };
+  const href = set.url || undefined;
+  return problems.length
+    ? { name: 'Авто.ру', label: 'Авто.ру: не уходит', title: problems.join('; '), bad: true, href }
+    : { name: 'Авто.ру', title: href ? 'Открыть объявление на Авто.ру' : 'В файле для Авто.ру. Ссылку на объявление можно вставить в карточке машины', href };
 }
 
 export function AutoruSection({ carId, set, match, problems, since, sold, feedUrl, action }: { carId: string; set: AutoruSet; match: AutoruMatch; problems: string[]; since: string | null; sold: boolean; feedUrl: string; action: Action }) {
@@ -53,6 +56,15 @@ export function AutoruSection({ carId, set, match, problems, since, sold, feedUr
             ? <ActionForm action={action} hidden={{ id: carId, intent: 'unpublish' }} submit="Снять с Авто.ру" variant="quiet" confirm="Снять объявление с Авто.ру?" />
             : <ActionForm action={action} hidden={{ id: carId, intent: 'publish' }} submit="Отправить на Авто.ру" variant="quiet" confirm="Отправить объявление на Авто.ру? Размещение платное: Авто.ру списывает плату за каждые сутки." />}
         </div>
+      ) : null}
+      {!sold ? (
+        <details open={set.on && !set.url}>
+          <summary className="small muted" style={{ cursor: 'pointer' }}>{set.url ? 'Изменить ссылку на объявление' : 'Ссылка на объявление на Авто.ру'}</summary>
+          <ActionForm action={action} hidden={{ id: carId, intent: 'url' }} submit="Сохранить" variant="quiet" keepValues className="wrap-row" style={{ gap: 8, marginTop: 6 }}>
+            <input className="input" name="url" defaultValue={set.url ?? ''} placeholder="https://auto.ru/cars/used/sale/…" aria-label="Ссылка на объявление Авто.ру" style={{ flex: '1 1 320px' }} />
+          </ActionForm>
+          <p className="muted small" style={{ marginTop: 4 }}>Когда объявление появится на Авто.ру, откройте его и скопируйте адрес — тогда «Авто.ру» в списке машин станет ссылкой. Если покупатель напишет в чат Авто.ру по этой машине, ссылка сохранится сама.</p>
+        </details>
       ) : null}
       <details>
         <summary className="small muted" style={{ cursor: 'pointer' }}>Ссылка на файл для кабинета Авто.ру</summary>
