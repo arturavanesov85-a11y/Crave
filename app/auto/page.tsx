@@ -28,7 +28,7 @@ export default async function AutoHome({ searchParams }: { searchParams: Promise
           </div>
         </div>
         {hero ? (
-          <figure className="hero-photo">
+          <figure className="hero-photo hero-photo-desktop">
             <Link href={`/auto/${hero.slug}`} aria-label={hero.title}><CarPhoto title={hero.title} src={hero.photos[0]} rounded eager /></Link>
             <figcaption className="text-2" style={{ fontSize: 14 }}>{hero.title} · {hero.year}</figcaption>
           </figure>

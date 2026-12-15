@@ -1,7 +1,7 @@
 import { LeadForm } from '@/components/site/LeadForm';
 import { CONTACTS } from '@/lib/site';
 
-export const metadata = { title: 'Контакты', description: 'Адрес и телефон CRAVE. Москва, Ярославское ш., 2В, стр. 4.' };
+export const metadata = { title: 'Контакты', description: 'Адрес и телефон CRAVE. Московская область, г. Пушкино, Ярославское ш., 2В, стр. 4.' };
 
 export default async function Contacts({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;

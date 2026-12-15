@@ -315,3 +315,8 @@ tr.row-dragging { opacity: .55; background: var(--surface-2, rgba(200, 169, 106,
 .card-tabs button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font-size: 14px; white-space: nowrap; cursor: pointer; }
 .card-tabs button[aria-selected='true'] { border-bottom-color: var(--gold); color: var(--text); font-weight: 600; }
 .card-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+
+/* Автосалон: на телефоне фото первой машины в шапке не показываем — оно повторяет первое объявление ниже. */
+@media (max-width: 860px) {
+  .hero-photo-desktop { display: none; }
+}
