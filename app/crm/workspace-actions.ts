@@ -4,7 +4,7 @@
 import { isChannel } from '@/lib/channels';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { currentUser } from '@/lib/auth';
+import { currentUser, toSessionUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { parseLocal } from '@/lib/dates';
 import { parseRub, rub } from '@/lib/money';
@@ -40,6 +40,36 @@ async function run(fn: () => Promise<string | void>): Promise<ActionState> {
 }
 
 const dt = (v: string) => (v ? parseLocal(v) : null);
+
+/** Кто первым ответил клиенту из CRM (чат Авито, Авто.ру), тот и становится ответственным, если его ещё нет. */
+async function claimByReply(leadId: string, user: SessionUser) {
+  const r = await db.lead.updateMany({ where: { id: leadId, assigneeId: null }, data: { assigneeId: user.id } });
+  if (r.count) await db.leadNote.create({ data: { leadId, authorId: user.id, kind: 'system', text: `Ответственный: ${user.fullName} — первым ответил клиенту` } });
+}
+
+/** Сменить ответственного по заявке (любое направление). Назначить можно только сотрудника с доступом к заявкам этого направления. */
+export async function leadAssignAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const lead = await db.lead.findUnique({ where: { id: str(fd, 'id') } });
+    if (!lead) throw new Error('Заявка не найдена');
+    const perm = `leads.${lead.direction}` as Perm;
+    const user = await currentUser();
+    if (!user) throw new Forbidden('Сессия истекла — войдите снова');
+    if (!can(user, perm)) throw new Forbidden();
+    const assigneeId = str(fd, 'assigneeId') || null;
+    if (assigneeId === lead.assigneeId) return 'Ответственный не изменился';
+    let who = 'не назначен';
+    if (assigneeId) {
+      const u = await db.user.findUnique({ where: { id: assigneeId } });
+      if (!u || !u.isActive || u.deletedAt || !can(toSessionUser(u), perm)) throw new Error('Этому сотруднику недоступны такие заявки');
+      who = u.fullName;
+    }
+    await db.lead.update({ where: { id: lead.id }, data: { assigneeId } });
+    await db.leadNote.create({ data: { leadId: lead.id, authorId: user.id, kind: 'system', text: `Ответственный: ${who}` } });
+    await audit(db, user.id, 'lead.assign', 'lead', lead.id, { from: lead.assigneeId, to: assigneeId });
+    return `Ответственный: ${who}`;
+  });
+}
 
 export async function requestCreateAction(_: ActionState, fd: FormData): Promise<ActionState> {
   let id = '';
@@ -109,7 +139,6 @@ export async function requestUpdateAction(_: ActionState, fd: FormData): Promise
     if (saleCarId && !(await db.saleCar.findUnique({ where: { id: saleCarId } }))) throw new Error('Автомобиль не найден');
     const nextActionAt = dt(str(fd, 'nextActionAt'));
     const data = {
-      assigneeId: str(fd, 'assigneeId') || null,
       nextActionAt,
       nextAction: str(fd, 'nextAction') || null,
       carInfo: str(fd, 'carInfo') || null,
@@ -119,10 +148,6 @@ export async function requestUpdateAction(_: ActionState, fd: FormData): Promise
     };
     await db.lead.update({ where: { id: lead.id }, data });
     const changes: string[] = [];
-    if (data.assigneeId !== lead.assigneeId) {
-      const who = data.assigneeId ? (await db.user.findUnique({ where: { id: data.assigneeId } }))?.fullName : 'не назначен';
-      changes.push(`ответственный: ${who}`);
-    }
     if (+(data.nextActionAt ?? 0) !== +(lead.nextActionAt ?? 0) || data.nextAction !== lead.nextAction) changes.push(`следующее действие: ${data.nextAction ?? '—'}`);
     if (direction === 'service' && +(data.appointmentAt ?? 0) !== +(lead.appointmentAt ?? 0)) changes.push('время записи изменено');
     if (data.amount !== lead.amount) changes.push(`${WS[direction].amountLabel.toLowerCase()}: ${rub(data.amount)}`);
@@ -157,6 +182,7 @@ export async function autoruReplyAction(_: ActionState, fd: FormData): Promise<A
     if (!chat) throw new Error('Заявка не из Авто.ру');
     await sendAutoruMessage(chat.user, text);
     await db.leadNote.create({ data: { leadId: lead.id, authorId: user.id, kind: 'autoru_out', text } });
+    await claimByReply(lead.id, user);
     return 'Отправлено в чат Авто.ру';
   });
 }
@@ -177,6 +203,7 @@ export async function avitoReplyAction(_: ActionState, fd: FormData): Promise<Ac
     if (!chatId || !leadAvitoChat(lead.payload)) throw new Error('Заявка не из Авито');
     await sendAvitoMessage(chatId, text, avitoAccountOf(lead.direction));
     await db.leadNote.create({ data: { leadId: lead.id, authorId: user.id, kind: 'comment', text: `Ответ в Авито: ${text}` } });
+    await claimByReply(lead.id, user);
     return 'Отправлено в чат Авито';
   });
 }

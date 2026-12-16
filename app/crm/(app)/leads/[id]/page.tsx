@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { AvitoChat } from '@/components/crm/AvitoChat';
 import { ChannelTag } from '@/components/crm/ChannelTag';
+import { LeadAssign } from '@/components/crm/LeadAssign';
 import { requireUser } from '@/lib/auth';
 import { fmtDateTime } from '@/lib/dates';
 import { db } from '@/lib/db';
@@ -30,6 +31,7 @@ export default async function RentalLeadPage({ params }: { params: Promise<{ id:
         </div>
         <p className="text-2 small">{fmtDateTime(lead.createdAt)}{lead.carInfo ? ` · ${lead.carInfo}` : ''}{lead.phone ? ` · ${formatPhone(lead.phone)}` : ' · телефон не передан'}</p>
         {lead.message ? <p style={{ whiteSpace: 'pre-line' }}>«{lead.message}»</p> : null}
+        <div className="stack-sm" style={{ maxWidth: 460 }}><span className="muted small">Ответственный</span><LeadAssign lead={lead} user={user} /></div>
       </section>
       <AvitoChat lead={lead} />
     </>

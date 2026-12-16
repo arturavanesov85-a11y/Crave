@@ -55,19 +55,25 @@ export function toPublic(c: Awaited<ReturnType<typeof db.saleCar.findFirstOrThro
     description: c.description,
     equipment: json<string[]>(c.equipment, []),
     photos: sitePhotos(c),
+    supply: c.supply as Supply,
+    etaAt: c.etaAt,
+    etaNote: c.etaNote,
   };
 }
 
-/** На сайте показываются машины в продаже и забронированные; черновики и проданные — нет. */
+export type Supply = 'stock' | 'transit' | 'order';
+/** Порядок вкладок на сайте автосалона. */
+export const SUPPLY_ORDER: Supply[] = ['stock', 'transit', 'order'];
+
+/** На сайте показываются машины в продаже и забронированные — в наличии, в пути и под заказ (отдельные вкладки); черновики и проданные — нет. */
 export async function publicSaleCars() {
-  // Сайт автосалона показывает только машины в наличии; «в пути» и «под заказ» — для сотрудников (мини-приложение).
-  const rows = await db.saleCar.findMany({ where: { status: { in: ['published', 'reserved'] }, supply: 'stock' }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }] });
+  const rows = await db.saleCar.findMany({ where: { status: { in: ['published', 'reserved'] }, supply: { in: SUPPLY_ORDER } }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }] });
   return rows.map(toPublic);
 }
 
 export async function publicSaleCar(slug: string) {
   const c = await db.saleCar.findUnique({ where: { slug } });
-  return c && ['published', 'reserved'].includes(c.status) && c.supply === 'stock' ? toPublic(c) : null;
+  return c && ['published', 'reserved'].includes(c.status) && (SUPPLY_ORDER as string[]).includes(c.supply) ? toPublic(c) : null;
 }
 
 /** Машины для прайс-листа Яндекса: в наличии, видны на сайте или отправлены в Яндекс отдельно. Проданные не идут никогда. */

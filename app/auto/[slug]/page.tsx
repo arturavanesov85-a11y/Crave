@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Gallery } from '@/components/site/Gallery';
 import { LeadForm } from '@/components/site/LeadForm';
-import { salePrice } from '@/components/site/SaleCarCard';
+import { salePrice, supplyLabel } from '@/components/site/SaleCarCard';
 import { equipmentGroups, publicSaleCar } from '@/lib/sales';
 import { BODY_LABEL } from '@/lib/site';
 
@@ -32,12 +32,12 @@ export default async function SaleCarPage({ params, searchParams }: Props) {
   ];
   return (
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 72 }}>
-      <nav className="small" style={{ marginBottom: 16 }}><Link href="/auto#stock">← Автомобили в наличии</Link></nav>
+      <nav className="small" style={{ marginBottom: 16 }}><Link href={c.supply === 'stock' ? '/auto#stock' : `/auto?tab=${c.supply}#stock`}>← {c.supply === 'stock' ? 'Автомобили в наличии' : c.supply === 'transit' ? 'Автомобили в пути' : 'Автомобили под заказ'}</Link></nav>
       <div className="layout-2">
         <div className="main stack" style={{ gap: 28 }}>
           <Gallery title={c.title} photos={c.photos} />
           <div className="stack" style={{ gap: 8 }}>
-            <span className="eyebrow">{BODY_LABEL[c.bodyType] ?? c.bodyType} · {c.year}{c.status === 'reserved' ? ' · забронирован' : ''}</span>
+            <span className="eyebrow">{BODY_LABEL[c.bodyType] ?? c.bodyType} · {c.year} · {c.status === 'reserved' ? 'забронирован' : supplyLabel(c).toLowerCase()}</span>
             <h1 className="page-title">{c.title}</h1>
             <div style={{ fontSize: 28, fontWeight: 600 }}>{salePrice(c.price, c.priceVat)}</div>
           </div>

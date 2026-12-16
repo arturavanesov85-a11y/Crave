@@ -13,6 +13,7 @@ import { ActionForm } from '@/components/crm/ActionForm';
 import { SectionTabs } from '@/components/crm/SectionTabs';
 import { leadTabs } from '@/lib/crm-sections';
 import { leadAction } from '../../actions';
+import { LeadAssign, assignableStaff } from '@/components/crm/LeadAssign';
 
 export const metadata = { title: 'Заявки' };
 
@@ -41,6 +42,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
     return `/crm/leads?${q}`;
   };
   const now = Date.now();
+  const assignable = await assignableStaff(dir);
 
   return (
     <>
@@ -68,7 +70,11 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
                 {payload.vehicle ? <span className="small">{String(payload.vehicle)}</span> : null}
                 {payload.car ? <span className="small">Автомобиль: {String(payload.car)}</span> : null}
                 {l.message ? <span className="small">«{l.message}»</span> : null}
-                <span className="muted small">Ответственный: {l.assigneeId ? users.get(l.assigneeId)?.fullName : 'не назначен'}</span>
+                {['new', 'in_progress'].includes(l.status) ? (
+                  <div className="row small" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', maxWidth: 460 }}><span className="muted">Ответственный:</span><LeadAssign lead={l} user={user} staff={assignable} /></div>
+                ) : (
+                  <span className="muted small">Ответственный: {l.assigneeId ? users.get(l.assigneeId)?.fullName : 'не назначен'}</span>
+                )}
               </div>
               <div className="wrap-row" style={{ flex: '1 1 260px', justifyContent: 'flex-end' }}>
                 {payload.avitoChatId ? <Link className="btn btn-sm btn-ghost" href={`/crm/leads/${l.id}`}>{l.viewedAt ? 'Переписка' : 'Переписка · новое'}</Link> : null}

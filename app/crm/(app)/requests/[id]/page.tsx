@@ -14,6 +14,7 @@ import { requestNoteAction, requestStageAction, requestUpdateAction } from '../.
 import { AvitoChat } from '@/components/crm/AvitoChat';
 import { AutoruChat } from '@/components/crm/AutoruChat';
 import { ChannelTag } from '@/components/crm/ChannelTag';
+import { LeadAssign } from '@/components/crm/LeadAssign';
 
 export const metadata = { title: 'Заявка' };
 
@@ -88,7 +89,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <div><span className="k">Телефон</span>{lead.phone ? <a href={`tel:+${lead.phone}`}>{formatPhone(lead.phone)}</a> : <span className="muted">не передан</span>}</div>
           <div><span className="k">Клиент</span>{lead.customerId && can(user, 'customers.read') && directionsOf(user).includes(direction) ? <Link href={`/crm/customers/${lead.customerId}`}>{lead.customer?.fullName ?? lead.name}</Link> : <span>{lead.name}</span>}</div>
           <div><span className="k">Поступила</span><span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>{fmtDateTime(lead.createdAt)} · <ChannelTag channel={lead.channel} />{lead.channel === 'site' ? ` ${lead.site}` : ''}</span></div>
-          <div><span className="k">Ответственный</span><strong>{name(lead.assigneeId)}</strong></div>
+          <div><span className="k">Ответственный</span><LeadAssign lead={lead} user={user} staff={staff} /></div>
           <div><span className="k">Следующее действие</span><span className={late ? 'warn' : ''}>{lead.nextAction ?? '—'}{lead.nextActionAt ? ` · ${fmtDateTime(lead.nextActionAt)}` : ''}</span></div>
           {direction === 'service' ? <div><span className="k">Запись</span><span className="gold">{fmtDateTime(lead.appointmentAt)}</span></div> : null}
           <div><span className="k">{ws.amountLabel}</span><span>{lead.amount ? rub(lead.amount) : '—'}</span></div>
@@ -107,12 +108,6 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <h2>Работа с заявкой</h2>
           <ActionForm action={requestUpdateAction} hidden={{ id: lead.id }} submit="Сохранить" className="stack">
             <div className="grid-2 stack-sm">
-              <label className="field">Ответственный
-                <select className="input" name="assigneeId" defaultValue={lead.assigneeId ?? ''}>
-                  <option value="">не назначен</option>
-                  {staff.map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
-                </select>
-              </label>
               <label className="field">{ws.amountLabel}, ₽<input className="input" name="amount" inputMode="decimal" defaultValue={lead.amount ? String(lead.amount / 100) : ''} /></label>
               <label className="field">Следующее действие<input className="input" name="nextAction" list="next-actions" defaultValue={lead.nextAction ?? ''} placeholder="Перезвонить, отправить предложение…" /></label>
               <label className="field">Когда<input className="input" type="datetime-local" name="nextActionAt" defaultValue={local(lead.nextActionAt)} /></label>

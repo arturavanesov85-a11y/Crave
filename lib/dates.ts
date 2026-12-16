@@ -31,11 +31,14 @@ export function addMinutes(d: Date, m: number): Date {
 const dtf = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const df = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric' });
 const tf = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+const dmf = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, day: 'numeric', month: 'long' });
 const wdf = new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' });
 
 export const fmtDateTime = (d: Date | null | undefined) => (d ? dtf.format(d) : '—');
 export const fmtDate = (d: Date | null | undefined) => (d ? df.format(d) : '—');
 export const fmtTime = (d: Date) => tf.format(d);
+/** «20 января» — без года. */
+export const fmtDayMonth = (d: Date) => dmf.format(d);
 export const fmtWeekday = (d: Date) => wdf.format(d);
 
 export function daysWord(n: number): string {
