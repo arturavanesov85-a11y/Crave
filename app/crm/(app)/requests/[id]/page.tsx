@@ -15,6 +15,7 @@ import { AvitoChat } from '@/components/crm/AvitoChat';
 import { AutoruChat } from '@/components/crm/AutoruChat';
 import { ChannelTag } from '@/components/crm/ChannelTag';
 import { LeadAssign } from '@/components/crm/LeadAssign';
+import { LeadBriefCard } from '@/components/crm/LeadBriefCard';
 
 export const metadata = { title: 'Заявка' };
 
@@ -100,6 +101,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         {Object.keys(utm).length ? <p className="muted small">Реклама: {Object.entries(utm).map(([k, v]) => `${k}=${v}`).join(', ')}</p> : null}
       </section>
 
+      <LeadBriefCard lead={lead} />
       <AvitoChat lead={lead} />
       <AutoruChat lead={lead} notes={lead.notes} />
 

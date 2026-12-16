@@ -115,6 +115,16 @@ export async function avitoChatMessages(chatId: string, acc: AvitoAccount = 'sal
   return (messages ?? []).filter((m) => m.type !== 'system' || m.content?.text).map((m) => ({ id: m.id, mine: m.author_id === uid, text: msgText(m), at: new Date(m.created * 1000) })).sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
+/** AI-сводка по заявке после паузы (lib/ai/lead-brief.ts). Сбой планирования не мешает приёму сообщения. */
+async function briefLater(leadId: string) {
+  try {
+    const { scheduleLeadBrief } = await import('./ai/lead-brief');
+    await scheduleLeadBrief(leadId);
+  } catch (e) {
+    console.warn('[lead-brief]', e instanceof Error ? e.message : e);
+  }
+}
+
 async function handleMessage(chat: Chat, m: Message, uid: number, acc: AvitoAccount): Promise<'lead' | 'note'> {
   const other = chat.users?.find((u) => u.id !== uid);
   const buyer = other?.name ?? 'Покупатель с Авито';
@@ -130,6 +140,7 @@ async function handleMessage(chat: Chat, m: Message, uid: number, acc: AvitoAcco
     // Закрытая заявка снова в работе — покупатель написал ещё раз.
     await db.lead.update({ where: { id: existing.id }, data: { viewedAt: null, ...(['converted', 'rejected', 'spam'].includes(existing.status) && !existing.orderId ? { status: 'new', stage: 'new', closedAt: null } : {}) } });
     await notifyAvitoMessage(existing.id, chat.id, buyer, item?.title ?? null, text, false, acc);
+    await briefLater(existing.id);
     return 'note';
   }
   // Карточка клиента: один покупатель Авито — один клиент (телефон Авито не передаёт).
@@ -157,6 +168,7 @@ async function handleMessage(chat: Chat, m: Message, uid: number, acc: AvitoAcco
     await db.leadNote.create({ data: { leadId: lead.id, kind: 'system', text: `Автоответ не отправлен: ${e instanceof Error ? e.message.slice(0, 200) : e}` } });
   }
   await notifyAvitoMessage(lead.id, chat.id, buyer, item?.title ?? null, text, true, acc);
+  await briefLater(lead.id);
   return 'lead';
 }
 

@@ -25,7 +25,7 @@ export function AutoruChat({ lead, notes }: { lead: Lead; notes: LeadNote[] }) {
       </div>
       {autoruChatConfigured()
         ? <ActionForm action={autoruReplyAction} hidden={{ id: lead.id }} submit="Отправить в Авто.ру" className="stack" style={{ gap: 6 }}>
-            <textarea className="input" name="text" rows={3} required placeholder="Сообщение покупателю — уйдёт в чат Авто.ру от имени CRAVE" />
+            <textarea className="input" name="text" data-reply="autoru" rows={3} required placeholder="Сообщение покупателю — уйдёт в чат Авто.ру от имени CRAVE" />
           </ActionForm>
         : <p className="warn small">Чаты Авто.ру не подключены на сервере — ответить можно в кабинете Авто.ру.</p>}
     </section>

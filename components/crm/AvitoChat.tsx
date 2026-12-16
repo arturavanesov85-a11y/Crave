@@ -27,7 +27,7 @@ export async function AvitoChat({ lead }: { lead: Lead }) {
         </div>
       )}
       <ActionForm action={avitoReplyAction} hidden={{ id: lead.id }} submit="Отправить в Авито" className="stack" style={{ gap: 6 }}>
-        <textarea className="input" name="text" rows={3} required placeholder="Сообщение покупателю — уйдёт в чат Авито от имени CRAVE" />
+        <textarea className="input" name="text" data-reply="avito" rows={3} required placeholder="Сообщение покупателю — уйдёт в чат Авито от имени CRAVE" />
       </ActionForm>
     </section>
   );

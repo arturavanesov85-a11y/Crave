@@ -56,6 +56,12 @@ function later(fn: () => Promise<unknown>) {
   inflight.add(p);
 }
 
+/** AI-сводка по заявке после паузы (lib/ai/lead-brief.ts). */
+async function briefLater(leadId: string) {
+  const { scheduleLeadBrief } = await import('./ai/lead-brief');
+  await scheduleLeadBrief(leadId).catch((e) => console.warn('[lead-brief]', e instanceof Error ? e.message : e));
+}
+
 /** Входящее сообщение из чата Авто.ру: новая заявка (один покупатель + одно объявление = одна заявка) или заметка в существующей. */
 export async function handleAutoruMessage(body: AutoruIncoming): Promise<'lead' | 'note' | 'skip'> {
   const s = body.sender ?? {}, m = body.message ?? {};
@@ -72,7 +78,7 @@ export async function handleAutoruMessage(body: AutoruIncoming): Promise<'lead' 
     await db.leadNote.create({ data: { leadId: existing.id, kind: 'autoru_in', text } });
     // Закрытая заявка снова в работе — покупатель написал ещё раз.
     await db.lead.update({ where: { id: existing.id }, data: { viewedAt: null, ...(['converted', 'rejected', 'spam'].includes(existing.status) && !existing.orderId ? { status: 'new', stage: 'new', closedAt: null } : {}) } });
-    later(() => notifyAutoruMessage(existing.id, buyer, s.title ?? null, text, false, url));
+    later(async () => { await notifyAutoruMessage(existing.id, buyer, s.title ?? null, text, false, url); await briefLater(existing.id); });
     return 'note';
   }
   const found = await findCar(url, s.title);
@@ -102,6 +108,7 @@ export async function handleAutoruMessage(body: AutoruIncoming): Promise<'lead' 
       await db.leadNote.create({ data: { leadId: lead.id, kind: 'system', text: `Автоответ в Авто.ру не отправлен: ${e instanceof Error ? e.message.slice(0, 200) : e}` } });
     }
     await notifyAutoruMessage(lead.id, buyer, s.title ?? null, text, true, url);
+    await briefLater(lead.id);
   });
   return 'lead';
 }

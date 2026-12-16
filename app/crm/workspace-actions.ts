@@ -207,3 +207,19 @@ export async function avitoReplyAction(_: ActionState, fd: FormData): Promise<Ac
     return 'Отправлено в чат Авито';
   });
 }
+
+/** AI-сводка по заявке: составить или обновить сейчас (сотрудник с доступом к заявкам направления). */
+export async function leadBriefAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const lead = await db.lead.findUnique({ where: { id: str(fd, 'id') } });
+    if (!lead) throw new Error('Заявка не найдена');
+    const user = await currentUser();
+    if (!user) throw new Forbidden('Сессия истекла — войдите снова');
+    if (!can(user, `leads.${lead.direction}` as Perm)) throw new Forbidden();
+    const { runLeadBrief } = await import('@/lib/ai/lead-brief');
+    const brief = await runLeadBrief(lead.id);
+    if (!brief) throw new Error('В заявке нет переписки — сводку составить не из чего');
+    await audit(db, user.id, 'lead.ai_brief', 'lead', lead.id, { model: brief.model ?? null });
+    return 'Сводка обновлена';
+  });
+}
