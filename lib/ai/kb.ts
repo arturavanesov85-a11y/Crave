@@ -193,6 +193,7 @@ export function sitePages(origins: { rental: string; sales: string; service: str
   return [
     { url: `${origins.rental}/usloviya-arendy`, title: 'Условия аренды', priority: 5 },
     { url: `${origins.rental}/ceny`, title: 'Цены проката', priority: 3 },
+    { url: `${origins.rental}/avtopark`, title: 'Автопарк проката', priority: 2 },
     { url: `${origins.rental}/kontakty`, title: 'Контакты', priority: 3 },
     { url: `${origins.rental}/`, title: 'Прокат — главная', priority: 1 },
     { url: `${origins.sales}/`, title: 'Автосалон — главная', priority: 1 },
@@ -200,11 +201,33 @@ export function sitePages(origins: { rental: string; sales: string; service: str
   ];
 }
 
+/**
+ * AI изучает сайты CRAVE сам: страницы из sitePages() добавляются в базу знаний один раз (удалённую сотрудником
+ * страницу не возвращаем), дальше обновляются еженедельно. Только когда адреса сайтов заданы полностью (сервер).
+ */
+export async function ensureSitePages() {
+  const { DIRECTION_URLS } = await import('@/lib/site');
+  const bases = [DIRECTION_URLS.rental, DIRECTION_URLS.sales, DIRECTION_URLS.service];
+  if (!bases.every((b) => /^https?:\/\//.test(b))) return 0;
+  const o = (b: string) => b.replace(/\/$/, '');
+  const have = new Set((await db.kbDoc.findMany({ where: { kind: 'url' }, select: { source: true } })).map((d) => d.source));
+  let added = 0;
+  for (const p of sitePages({ rental: o(DIRECTION_URLS.rental), sales: o(DIRECTION_URLS.sales), service: o(DIRECTION_URLS.service) })) {
+    const key = `kb-site:${p.url}`;
+    if (have.has(p.url) || (await db.notification.findUnique({ where: { key } }))) continue;
+    await addUrl(p.url, { title: p.title, priority: p.priority }, null);
+    await db.notification.create({ data: { key } });
+    added++;
+  }
+  return added;
+}
+
 /** Обслуживание по расписанию (cron каждые 5 минут): недостающие эмбеддинги, еженедельное обновление страниц. */
 export async function kbMaintenance() {
   let embedded = 0, resynced = 0;
   const { ensureDefaultKb } = await import('./kb-defaults');
   await ensureDefaultKb();
+  await ensureSitePages().catch((e) => console.warn('[kb] страницы сайтов:', e instanceof Error ? e.message : e));
   const s = await aiSetting('models');
   if (providerReady(s.provider) && (await db.kbChunk.count({ where: { embedding: null } }))) embedded = await embedMissing({ limit: 200 }).catch(() => 0);
   const weekAgo = new Date(Date.now() - 7 * 24 * 3600_000);
