@@ -1,4 +1,5 @@
-// Вебхук бота сотрудников (@Crave_auto_bot): нажатия кнопок в уведомлениях и команда /start.
+// Вебхук бота сотрудников (@Crave_auto_bot): нажатия кнопок в уведомлениях, команда /start
+// и обычные сообщения — задачи AI-помощнику (lib/ai/staff-assistant.ts).
 // Telegram присылает секрет в заголовке — без него запрос не принимается.
 import { NextResponse } from 'next/server';
 import { toSessionUser } from '@/lib/auth';
@@ -11,6 +12,7 @@ import { decidePrice } from '@/lib/order-edit';
 import { answerCallback, appUrl, editMessage, esc, sendMessage } from '@/lib/telegram';
 
 type Update = {
+  update_id?: number;
   message?: { chat: { id: number }; from?: { id: number }; text?: string };
   callback_query?: { id: string; from: { id: number }; data?: string; message?: { chat: { id: number }; message_id: number; text?: string } };
 };
@@ -33,6 +35,20 @@ export async function POST(req: Request) {
   if (up.message?.text?.startsWith('/start')) {
     const user = up.message.from ? await staffUser(up.message.from.id) : null;
     await sendMessage('staff', String(up.message.chat.id), user ? `${esc(user.fullName)}, сюда будут приходить заявки, напоминания о выдачах и возвратах и КП.` : 'Это бот сотрудников CRAVE. Откройте приложение — владелец подтвердит доступ.', [[{ text: 'Открыть приложение', app: appUrl('/tg') }]]);
+    return NextResponse.json({ ok: true });
+  }
+
+  // Обычный текст сотрудника — задача AI-помощнику: в очередь, ответ придёт отдельным сообщением.
+  if (up.message?.text && up.message.from) {
+    const chat = String(up.message.chat.id);
+    const user = await staffUser(up.message.from.id);
+    if (!user) {
+      await sendMessage('staff', chat, 'Это бот сотрудников CRAVE. Откройте приложение — владелец подтвердит доступ.', [[{ text: 'Открыть приложение', app: appUrl('/tg') }]]);
+    } else {
+      const { canUseAssistant, queueStaffMessage } = await import('@/lib/ai/staff-assistant');
+      if (!canUseAssistant(user)) await sendMessage('staff', chat, 'AI-помощник доступен сотрудникам продаж и проката.');
+      else await queueStaffMessage(user.id, chat, up.message.text, up.update_id ?? Date.now());
+    }
     return NextResponse.json({ ok: true });
   }
 
@@ -64,6 +80,13 @@ export async function POST(req: Request) {
       const r = await decidePrice(user, rest[1], approve);
       await answerCallback('staff', cb.id, approve ? 'Цена согласована' : 'Цена отклонена');
       await editMessage('staff', chat, cb.message.message_id, `${original}\n\n<b>${approve ? 'Согласовано' : 'Отклонено'}: ${esc(user.fullName)}</b>`, [[{ text: 'Открыть заказ', app: appUrl(`/tg/rental/order/${r.orderId}`) }]]);
+    } else if (action === 'sa') {
+      // Подтверждение действия AI-помощника: КП или напоминание.
+      const { confirmPending } = await import('@/lib/ai/staff-assistant');
+      const yes = rest[0] === 'y';
+      const msg = await confirmPending(user, rest[1], yes);
+      await answerCallback('staff', cb.id, msg);
+      await editMessage('staff', chat, cb.message.message_id, `${original}\n\n<b>${esc(msg)}</b>`);
     } else {
       await answerCallback('staff', cb.id, 'Кнопка устарела');
     }
