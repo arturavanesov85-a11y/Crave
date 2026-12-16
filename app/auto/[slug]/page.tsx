@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Gallery } from '@/components/site/Gallery';
 import { LeadForm } from '@/components/site/LeadForm';
-import { salePrice, supplyLabel } from '@/components/site/SaleCarCard';
+import { arrivalLine, salePrice } from '@/components/site/SaleCarCard';
 import { equipmentGroups, publicSaleCar } from '@/lib/sales';
 import { BODY_LABEL } from '@/lib/site';
 
@@ -37,9 +37,10 @@ export default async function SaleCarPage({ params, searchParams }: Props) {
         <div className="main stack" style={{ gap: 28 }}>
           <Gallery title={c.title} photos={c.photos} />
           <div className="stack" style={{ gap: 8 }}>
-            <span className="eyebrow">{BODY_LABEL[c.bodyType] ?? c.bodyType} · {c.year} · {c.status === 'reserved' ? 'забронирован' : supplyLabel(c).toLowerCase()}</span>
+            <span className="eyebrow">{BODY_LABEL[c.bodyType] ?? c.bodyType} · {c.year}{c.status === 'reserved' ? ' · забронирован' : c.supply === 'order' ? ' · под заказ' : ''}</span>
             <h1 className="page-title">{c.title}</h1>
             <div style={{ fontSize: 28, fontWeight: 600 }}>{salePrice(c.price, c.priceVat)}</div>
+            {arrivalLine(c) ? <div className="gold" style={{ fontSize: 18, fontWeight: 600 }}>{arrivalLine(c)}</div> : null}
           </div>
           <section className="stack" style={{ gap: 12 }}>
             <h2 className="section-title" style={{ fontSize: 28 }}>Характеристики</h2>
