@@ -9,15 +9,13 @@ import { CONTACTS } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
-const TAB_LABEL: Record<Supply, string> = { stock: 'В наличии', transit: 'В пути', order: 'Под заказ' };
 
 export default async function AutoHome({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const [cars, t] = await Promise.all([publicSaleCars(), autoTexts()]);
   const hero = cars.find((c) => c.supply === 'stock') ?? cars[0];
-  // Вкладки каталога: в наличии · в пути · под заказ (порядок — SUPPLY_ORDER). Черновики и проданные на сайт не попадают.
+  // Раздел каталога выбирается переключателями в шапке: в наличии · в пути · под заказ (?tab=). Черновики и проданные на сайт не попадают.
   const tab: Supply = SUPPLY_ORDER.includes(sp.tab as Supply) ? (sp.tab as Supply) : 'stock';
-  const count = (s: Supply) => cars.filter((c) => c.supply === s).length;
   const shown = cars.filter((c) => c.supply === tab);
   const phone = t['auto.phone'] || CONTACTS.phone;
   const phoneHref = t['auto.phone'] ? `tel:+${t['auto.phone'].replace(/\D/g, '').replace(/^8/, '7')}` : CONTACTS.phoneHref;
@@ -42,14 +40,7 @@ export default async function AutoHome({ searchParams }: { searchParams: Promise
       </section>
 
       <section className="wrap section" id="stock" style={{ paddingTop: 24, scrollMarginTop: 90 }}>
-        <h2 className="section-title" style={{ marginBottom: 16 }}>{tab === 'stock' ? t['auto.stockTitle'] : tab === 'transit' ? 'Автомобили в пути' : 'Автомобили под заказ'}</h2>
-        <nav className="wrap-row" aria-label="Наличие" style={{ gap: 8, marginBottom: 20 }}>
-          {SUPPLY_ORDER.map((s) => (
-            <Link key={s} href={s === 'stock' ? '/auto#stock' : `/auto?tab=${s}#stock`} scroll={false} className={`chip${s === tab ? ' on' : ''}`} aria-current={s === tab ? 'page' : undefined}>
-              {TAB_LABEL[s]}{count(s) ? ` · ${count(s)}` : ''}
-            </Link>
-          ))}
-        </nav>
+        <h2 className="section-title" style={{ marginBottom: 20 }}>{tab === 'stock' ? t['auto.stockTitle'] : tab === 'transit' ? 'Автомобили в пути' : 'Автомобили под заказ'}</h2>
         {shown.length ? (
           <div className="car-grid">{shown.map((c) => <SaleCarCard key={c.id} c={c} />)}</div>
         ) : tab === 'stock' ? (

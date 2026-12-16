@@ -6,7 +6,8 @@ export const metadata = { title: { absolute: 'CRAVE Auto — покупка ав
 
 const NAV = [
   { href: '/auto#stock', label: 'В наличии' },
-  { href: '/auto#order', label: 'Под заказ' },
+  { href: '/auto?tab=transit#stock', label: 'В пути' },
+  { href: '/auto?tab=order#stock', label: 'Под заказ' },
   { href: '/auto#contact', label: 'Контакты' },
 ];
 
