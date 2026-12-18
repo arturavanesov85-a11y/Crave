@@ -16,7 +16,6 @@ export const metadata = {
 export default async function Home() {
   const cars = await publicVehicles();
   const hero = cars.find((c) => c.slug === 'mercedes-amg-gt63-s') ?? cars[0];
-  const featured = cars.slice(0, 4);
   const minDeposit = Math.min(...cars.map((c) => c.tariff.deposit));
   const rules = lowestRules(cars);
   const { from, to } = defaultDates();
@@ -52,12 +51,9 @@ export default async function Home() {
       </section>
 
       <section className="wrap" style={{ paddingBottom: 72 }}>
-        <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 24 }}>
-          <h2 className="section-title">Автопарк</h2>
-          <Link href="/avtopark">Все автомобили ({cars.length}) →</Link>
-        </div>
-        <div className="car-grid">
-          {featured.map((v) => <CarCard key={v.id} v={v} />)}
+        <h2 className="section-title" style={{ marginBottom: 24 }}>Автопарк</h2>
+        <div className="car-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))' }}>
+          {cars.map((v) => <CarCard key={v.id} v={v} />)}
         </div>
       </section>
 
