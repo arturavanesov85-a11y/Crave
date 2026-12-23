@@ -1,6 +1,6 @@
 // Автомобили в продаже (сайт автосалона).
 import { db, json } from './db';
-import { carEquipment, carHighlights } from './sale-text';
+import { carEquipment, carHighlights, isRegistered } from './sale-text';
 
 export const SALE_STATUS: Record<string, string> = { draft: 'Черновик', published: 'В продаже', reserved: 'Забронирован', sold: 'Продан' };
 export const SUPPLY: Record<string, string> = { stock: 'В наличии', transit: 'В пути', order: 'Под заказ' };
@@ -40,6 +40,8 @@ export function toPublic(c: Awaited<ReturnType<typeof db.saleCar.findFirstOrThro
     colorInterior: c.colorInterior,
     description: c.description,
     highlights: carHighlights(c),
+    adTitle: c.adTitle,
+    registered: isRegistered(c), // сам госномер на сайт не отдаём
     equipment: carEquipment(c),
     photos: sitePhotos(c),
     supply: c.supply as Supply,

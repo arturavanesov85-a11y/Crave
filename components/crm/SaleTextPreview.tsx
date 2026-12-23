@@ -16,7 +16,7 @@ export function SaleTextPreview({ company }: { company: string }) {
       const lines = (k: string) => JSON.stringify(s(k).split('\n'));
       setText(saleText({
         title: s('title') || [s('make'), s('model'), s('complectation')].filter(Boolean).join(' '),
-        color: s('color'), colorInterior: s('colorInterior'), highlights: lines('highlights'),
+        adTitle: s('adTitle'), plate: s('plate'), color: s('color'), colorInterior: s('colorInterior'), highlights: lines('highlights'),
         equipment: JSON.stringify(cleanEquipment(s('equipment').split('\n'))),
       }, company));
     };

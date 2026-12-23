@@ -7,7 +7,7 @@ import { rentalText, saleOffer, yandexPlatform, yandexYml } from '@/lib/yandex';
 const car = {
   id: 'c1', slug: 'cayenne', status: 'published', title: 'Porsche Cayenne S Cayenne S', make: 'Porsche', model: 'Cayenne', year: 2023, mileageKm: 12000,
   price: 2899000000, priceVat: true, bodyType: 'suv', powerHp: 440, engine: 'бензин, 2.9 л', transmission: 'автомат', drive: 'полный', color: 'чёрный', colorInterior: null,
-  description: null, highlights: ['Доводчики'], equipment: ['Матрица & пневма', 'Звоните +7 495 141 02 20', 'crave-auto.ru'], photos: ['/cars/x/00.webp'], supply: 'stock' as const, etaAt: null, etaNote: null,
+  description: null, adTitle: null, registered: false, highlights: ['Доводчики'], equipment: ['Матрица & пневма', 'Звоните +7 495 141 02 20', 'crave-auto.ru'], photos: ['/cars/x/00.webp'], supply: 'stock' as const, etaAt: null, etaNote: null,
 };
 
 describe('прайс-лист для Яндекс Бизнеса', () => {

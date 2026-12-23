@@ -14,7 +14,7 @@ describe('Авто.ру', () => {
     expect(xml).toContain('<folder_id>911, VIII (992)</folder_id>');
     expect(xml).toContain('<owners_number>Один владелец</owners_number>');
     expect(xml).toContain('<price>16900000</price>');
-    expect(xml).toContain('<description>CRAVE. DRIVE YOUR EMOTIONS\n\nPorsche 911 Carrera 4S\nЦвет кузова: оранжевый\nЦвет салона: чёрный\nЛюк\n\nО компании');
+    expect(xml).toContain('<description>CRAVE. DRIVE YOUR EMOTIONS\n\nPorsche 911 Carrera 4S\nЦвет кузова: оранжевый\nЦвет салона: чёрный\n\nЛюк\n\nО компании');
     expect(xml).toContain('<with_nds>true</with_nds>');
     expect(xml).toContain('<color>Оранжевый</color>');
     expect(xml).toContain('<image>https://x/cars/x/00.webp.jpg</image>');

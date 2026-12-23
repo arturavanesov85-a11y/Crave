@@ -420,6 +420,7 @@ model SaleCar {
   colorInterior String? // цвет салона
   description   String?
   highlights    String? // JSON-массив строк: главные опции — в начале описания
+  adTitle       String? // как менеджер назвал машину в описании; пусто — название из карточки
   equipment     String? // JSON-массив строк
   photos        String? // JSON-массив путей, первое — обложка
   vin           String?

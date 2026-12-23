@@ -121,7 +121,7 @@ export async function autoruMatch(car: { make: string; model: string; year: numb
 
 // ---------- Объявление ----------
 
-type Car = { id: string; title: string; colorInterior: string | null; highlights?: string | null; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null; supply: string; status: string; plate?: string | null; platePhoto?: boolean };
+type Car = { id: string; title: string; adTitle?: string | null; colorInterior: string | null; highlights?: string | null; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null; supply: string; status: string; plate?: string | null; platePhoto?: boolean };
 
 const OWNERS: Record<string, string> = { '1': 'Один владелец', '2': 'Два владельца', '3': 'Три владельца', '4+': 'Четыре и более' };
 // Цвета Авто.ру — как у Авито, но без «ё».

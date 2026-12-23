@@ -107,6 +107,7 @@ export async function saleCarSaveAction(_: ActionState, fd: FormData): Promise<A
       colorInterior: str(fd, 'colorInterior') || src?.colorInterior || null,
       description: null, // описание собирается из полей карточки (lib/sale-text.ts)
       // страница, открытая до обновления, поля «Главные опции» не присылает — не стираем
+      ...(fd.has('adTitle') ? { adTitle: str(fd, 'adTitle').replace(/\s+/g, ' ').slice(0, 120) || null } : {}),
       ...(fd.has('highlights') ? { highlights: highlights.length ? JSON.stringify(highlights) : null } : {}),
       equipment: equipment.length ? JSON.stringify(equipment) : null,
       vin: str(fd, 'vin').toUpperCase() || null,

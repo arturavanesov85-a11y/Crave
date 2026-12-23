@@ -65,7 +65,7 @@ export function guessColor(c: string | null) {
   return AVITO_COLORS.find((x) => s.includes(x.toLowerCase().replace('ё', 'е').slice(0, 4))) ?? '';
 }
 
-type Car = { id: string; title: string; colorInterior: string | null; highlights?: string | null; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null };
+type Car = { id: string; title: string; adTitle?: string | null; colorInterior: string | null; highlights?: string | null; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null };
 
 /** Поля каталога Авито, которые хранятся у машины рядом с обычными (марка и модель — общие). */
 // avitoId — номер объявления, которое уже размещено на Авито вручную: с ним автозагрузка
@@ -121,7 +121,7 @@ const cdata = (s: string) => `<![CDATA[${s.replace(/]]>/g, ']]]]><![CDATA[>')}]]
 const tag = (k: string, v: string | number | null | undefined) => (v === null || v === undefined || v === '' ? '' : `<${k}>${esc(v)}</${k}>`);
 
 /** Один элемент <Ad> файла автозагрузки. photoUrl — абсолютный адрес JPEG для каждого фото. */
-export async function avitoAdXml(car: Pick<Car, 'id' | 'avito' | 'year' | 'mileageKm' | 'vin' | 'price' | 'priceVat' | 'title' | 'color' | 'colorInterior' | 'photos' | 'equipment' | 'highlights'> & { plate?: string | null }, ad: AvitoAd, photoUrl: (p: string) => string, company: string) {
+export async function avitoAdXml(car: Pick<Car, 'id' | 'avito' | 'year' | 'mileageKm' | 'vin' | 'price' | 'priceVat' | 'title' | 'adTitle' | 'color' | 'colorInterior' | 'photos' | 'equipment' | 'highlights'> & { plate?: string | null }, ad: AvitoAd, photoUrl: (p: string) => string, company: string) {
   const mod = await findModification(ad.make, ad.model, ad.generation, ad.modification);
   if (!mod) return '';
   const price = ad.price ?? (car.price ? Math.round(car.price / 100) : 0);

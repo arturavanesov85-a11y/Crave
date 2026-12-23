@@ -23,7 +23,7 @@ async function load(q: Record<string, string | number | undefined>) {
 export type CarInit = {
   vin: string; plate: string; make: string; model: string; year: string; generation: string; modification: string; complectation: string;
   bodyType: string; powerHp: string; drive: string; mileageKm: string; color: string; colorInterior: string; title: string; autoTitle: string;
-  description: string; highlights: string; equipment: string;
+  description: string; highlights: string; adTitle: string; equipment: string;
   // продажа
   engine: string; transmission: string; owners: string; accident: string; wheel: string;
   // прокат
@@ -114,7 +114,7 @@ export function CarFields({ kind, init, isNew, showVin = true, showPlate = false
             {vinMsg ? <span className={`small ${vinMsg.tone === 'error' ? 'error-text' : vinMsg.tone === 'warn' ? 'warn' : 'gold'}`}>{vinMsg.text}</span> : <span className="muted small">Заполнит марку, модель, год и по возможности модификацию</span>}
           </label>
         ) : <p className="muted small">VIN и госномер скрыты для вашей роли.</p>}
-        {showPlate ? <label className="field">Госномер{rental ? '' : ' (если на учёте — нужен для Авито)'}<input className="input" name="plate" defaultValue={init.plate} autoComplete="off" placeholder="А123ВС777" /></label> : null}
+        {showPlate ? <label className="field">Госномер{rental ? '' : ' (если на учёте — нужен для Авито; в описании появится фраза про Автотеку)'}<input className="input" name="plate" defaultValue={init.plate} autoComplete="off" placeholder="А123ВС777" /></label> : null}
       </div>
 
       <datalist id="avito-makes">{makes.map((m) => <option key={m} value={m} />)}</datalist>
@@ -193,6 +193,7 @@ export function CarFields({ kind, init, isNew, showVin = true, showPlate = false
       </div>
 
       {rental ? <label className="field">Описание для сайта<textarea className="input" name="description" rows={4} defaultValue={init.description} /></label> : null}
+      {rental ? null : <label className="field">Машина в описании — первая строка, пишете как считаете нужным. Пусто — подставится название из карточки<input className="input" name="adTitle" maxLength={120} placeholder="Mercedes-Benz S 500 4MATIC Long" defaultValue={init.adTitle} /></label>}
       {rental ? null : <label className="field">Главные опции — 3–8 отличий этой машины, по одному в строке<textarea className="input" name="highlights" rows={6} placeholder={'Карбоновый обвес\nДоводчики дверей'} defaultValue={init.highlights} /></label>}
       <label className="field">{rental ? 'Комплектация' : 'Комплектация — подробный перечень'} — по одному пункту в строке. Строка с двоеточием на конце — заголовок группы («Салон и комфорт:»)<textarea className="input" name="equipment" rows={rental ? 6 : 14} defaultValue={init.equipment} /></label>
     </div>

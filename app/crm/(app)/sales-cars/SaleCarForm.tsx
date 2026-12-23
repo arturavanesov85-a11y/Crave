@@ -8,7 +8,7 @@ import { SaleTextPreview } from '@/components/crm/SaleTextPreview';
 import { autoTexts } from '@/lib/site-settings';
 import { PhotoInput } from '@/components/crm/PhotoInput';
 
-type Car = { id: string; make: string; model: string; year: number; mileageKm: number; price: number | null; priceVat: boolean; status: string; bodyType: string; powerHp: number | null; engine: string | null; transmission: string | null; drive: string | null; color: string | null; colorInterior: string | null; description: string | null; highlights: string | null; equipment: string | null; vin: string | null; note: string | null; plate: string | null; title: string; avito: string | null; supply: string; etaAt: Date | null; etaNote: string | null } | null;
+type Car = { id: string; make: string; model: string; year: number; mileageKm: number; price: number | null; priceVat: boolean; status: string; bodyType: string; powerHp: number | null; engine: string | null; transmission: string | null; drive: string | null; color: string | null; colorInterior: string | null; description: string | null; highlights: string | null; adTitle: string | null; equipment: string | null; vin: string | null; note: string | null; plate: string | null; title: string; avito: string | null; supply: string; etaAt: Date | null; etaNote: string | null } | null;
 
 export async function SaleCarForm({ car, vehicles }: { car: Car; vehicles?: { id: string; title: string }[] }) {
   const company = (await autoTexts())['auto.adCompany'];

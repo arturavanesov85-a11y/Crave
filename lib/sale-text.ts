@@ -6,6 +6,9 @@
 export const noRepeat = (s: string) => s.replace(/(\s)(\S.{3,}?)\s+\2$/i, '$1$2');
 
 export const SALE_BRAND = 'CRAVE. DRIVE YOUR EMOTIONS';
+/** Только для машин на учёте: признак — заполненный госномер в карточке. */
+export const AUTOTEKA_NOTE = 'Напишите нам, и мы вышлем вам Автотеку на данный автомобиль';
+export const isRegistered = (c: { plate?: string | null }) => !!c.plate?.trim();
 export const SALE_DIVIDER = '━'.repeat(20);
 export const DEFAULT_COMPANY = [
   'Премиальные автомобили в наличии и под заказ',
@@ -19,7 +22,7 @@ export const DEFAULT_COMPANY = [
 ].join('\n\n');
 
 export type Group = { title: string | null; items: string[] };
-type TextCar = { title: string; color: string | null; colorInterior: string | null; highlights?: string | null; equipment: string | null; price?: number | null; priceVat?: boolean };
+type TextCar = { title: string; adTitle?: string | null; color: string | null; colorInterior: string | null; highlights?: string | null; equipment: string | null; price?: number | null; priceVat?: boolean; plate?: string | null; registered?: boolean };
 
 const parse = (raw: string | null | undefined): string[] => { try { const v = raw ? JSON.parse(raw) : []; return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
 const isDivider = (l: string) => /^[━─—_=-]{5,}$/.test(l);
@@ -68,15 +71,15 @@ export function optionGroups(c: { highlights?: string | null; equipment: string 
 
 const lower = (s: string) => (/^[А-ЯЁ][а-яё]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
-/** Начало описания: название, цвета, главные опции. */
+/** Начало описания: машина (как написал менеджер) и цвета, пустая строка, главные опции, для машин на учёте — фраза про Автотеку. */
 export function carLines(c: TextCar, vat = false): string[] {
-  return [
-    noRepeat(c.title.trim()),
+  const car = [
+    c.adTitle?.trim() || noRepeat(c.title.trim()),
     c.color?.trim() ? `Цвет кузова: ${lower(c.color.trim())}` : '',
     c.colorInterior?.trim() ? `Цвет салона: ${lower(c.colorInterior.trim())}` : '',
-    ...carHighlights(c),
-    vat && c.price && c.priceVat ? 'Цена указана с НДС' : '',
   ].filter(Boolean);
+  const options = [...carHighlights(c), ...(vat && c.price && c.priceVat ? ['Цена указана с НДС'] : [])];
+  return [...car, ...(options.length ? ['', ...options] : []), ...(c.registered ?? isRegistered(c) ? ['', AUTOTEKA_NOTE] : [])];
 }
 
 /** Блок о компании: не больше одной пустой строки подряд. */
