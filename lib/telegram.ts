@@ -94,6 +94,22 @@ export function sendFile(bot: Bot, chatId: string, file: Buffer, fileName: strin
   return tgApi(bot, 'sendDocument', { chat_id: chatId, caption: caption?.slice(0, 1000), parse_mode: 'HTML', document: new File([new Uint8Array(file)], fileName, { type: mime }), reply_markup: keyboard(buttons) }, 60_000);
 }
 
+/** Фото альбомами по 10 (ограничение Telegram). Возвращает, сколько отправлено. */
+export async function sendPhotos(bot: Bot, chatId: string, photos: Buffer[], caption: string): Promise<number> {
+  const file = (b: Buffer, i: number) => new File([new Uint8Array(b)], `${i + 1}.jpg`, { type: 'image/jpeg' });
+  let sent = 0;
+  for (let i = 0; i < photos.length; i += 10) {
+    const part = photos.slice(i, i + 10);
+    const note = i === 0 ? { caption: caption.slice(0, 1000), parse_mode: 'HTML' } : {};
+    const r = part.length === 1
+      ? await tgApi(bot, 'sendPhoto', { chat_id: chatId, ...note, photo: file(part[0], i) }, 60_000)
+      : await tgApi(bot, 'sendMediaGroup', { chat_id: chatId, media: JSON.stringify(part.map((_, k) => ({ type: 'photo', media: `attach://p${k}`, ...(k === 0 ? note : {}) }))), ...Object.fromEntries(part.map((b, k) => [`p${k}`, file(b, i + k)])) }, 90_000);
+    if (!r.ok) break;
+    sent += part.length;
+  }
+  return sent;
+}
+
 export function answerCallback(bot: Bot, callbackId: string, text: string, alert = false) {
   return tgApi(bot, 'answerCallbackQuery', { callback_query_id: callbackId, text: text.slice(0, 190), show_alert: alert ? 'true' : undefined });
 }

@@ -1,7 +1,7 @@
 // AI-помощник сотрудника в боте @Crave_auto_bot: сотрудник пишет обычным текстом («сделай КП на Zeekr 8X с НДС»,
 // «свободен ли TRX на выходные», «что по заявке Иванова», «напомни завтра в 11 перезвонить Петрову»).
-// Только типизированные инструменты с проверкой прав этого сотрудника; всё, что меняет данные или отправляет файлы,
-// выполняется после подтверждения кнопкой. Модель — через llm.ts (общие лимиты и учёт расходов, канал «staff»).
+// Только типизированные инструменты с проверкой прав этого сотрудника; всё, что меняет данные, и КП — после
+// подтверждения кнопкой. Фото и документы машины приходят сразу: их получает только сам сотрудник, который попросил. Модель — через llm.ts (общие лимиты и учёт расходов, канал «staff»).
 import { z } from 'zod';
 import type { Lead, SaleCar } from '@prisma/client';
 import { db, json } from '@/lib/db';
@@ -10,8 +10,9 @@ import { buildKp, kpFileName } from '@/lib/kp-pdf';
 import { rub } from '@/lib/money';
 import { audit, formatPhone } from '@/lib/orders';
 import { can, type Perm, type SessionUser } from '@/lib/permissions';
-import { SALE_STATUS, SUPPLY } from '@/lib/sales';
-import { appUrl, esc, sendDocument, sendMessage, tgApi, type Button } from '@/lib/telegram';
+import { SALE_STATUS, SUPPLY, sitePhotos } from '@/lib/sales';
+import { carFileLabel, carFileName, readCarFile, readCarPhoto } from '@/lib/car-media';
+import { appUrl, esc, sendDocument, sendFile, sendMessage, sendPhotos, tgApi, type Button } from '@/lib/telegram';
 import { toSessionUser } from '@/lib/auth';
 import { complete, LlmError, providerReady } from './llm';
 import { leadBriefOf } from './lead-brief';
@@ -32,7 +33,10 @@ export const canUseAssistant = (u: SessionUser) => can(u, 'tg.app') || leadDirs(
 type Pending =
   | { kind: 'kp'; carId: string; price: number | null; vat: boolean }
   | { kind: 'remind'; text: string; at: string; leadId: string | null };
-type Ctx = { user: SessionUser; chatId: string; pending: { id: string; label: string }[] };
+/** Что отправить сотруднику после ответа: фото машины или её документы. */
+type Outgoing = { kind: 'photos'; caption: string; photos: string[] } | { kind: 'docs'; carType: CarType; carId: string; title: string; fileIds: string[] };
+type CarType = 'sale' | 'rental';
+type Ctx = { user: SessionUser; chatId: string; pending: { id: string; label: string }[]; outgoing?: Outgoing[] };
 
 async function hold(ctx: Ctx, action: Pending, label: string) {
   const job = await db.aiJob.create({ data: { kind: 'staff.pending', status: 'hold', payload: JSON.stringify({ userId: ctx.user.id, chatId: ctx.chatId, action }), runAt: new Date() } });
@@ -44,6 +48,18 @@ async function hold(ctx: Ctx, action: Pending, label: string) {
 
 type Tool<A> = { description: string; args: z.ZodType<A>; run: (a: A, ctx: Ctx) => Promise<unknown> };
 const tool = <A>(t: Tool<A>) => t;
+
+const seesSale = (u: SessionUser) => can(u, 'tg.app') || can(u, 'leads.sales') || can(u, 'sales.catalog');
+const seesRental = (u: SessionUser) => can(u, 'leads.rental') || can(u, 'rental.write') || can(u, 'tg.rental');
+/** Документы — с тем же правом, что и в карточке машины в CRM. */
+const seesDocs = (u: SessionUser, t: CarType) => can(u, t === 'sale' ? 'sales.catalog' : 'fleet.read');
+
+/** Машина салона или проката с проверкой, что сотруднику её можно видеть. */
+async function carFor(u: SessionUser, t: CarType, id: string) {
+  if (t === 'rental') return seesRental(u) || can(u, 'fleet.read') ? db.vehicle.findUnique({ where: { id } }) : null;
+  const c = seesSale(u) ? await db.saleCar.findUnique({ where: { id } }) : null;
+  return c && (c.status !== 'draft' || can(u, 'tg.drafts') || can(u, 'sales.catalog')) ? c : null;
+}
 
 function carRow(c: SaleCar) {
   return { id: c.id, title: c.title, year: c.year, mileageKm: c.mileageKm, ...salePrice(c), status: SALE_STATUS[c.status] ?? c.status, supply: SUPPLY[c.supply] ?? c.supply, color: c.color ?? null };
@@ -88,6 +104,48 @@ export const STAFF_TOOLS = {
       const label = `КП: ${car.title}, ${car.year} · ${price ? `${rub(price)}${vat ? ' с НДС' : ''}` : 'цена по запросу'}`;
       await hold(ctx, { kind: 'kp', carId: car.id, price, vat }, label);
       return { prepared: label, note: 'Сотруднику показаны кнопки «Да» / «Отмена». Напиши коротко, что КП готово к отправке после подтверждения.' };
+    },
+  }),
+
+  send_car_photos: tool({
+    description: 'Прислать сотруднику в этот чат фото автомобиля (как на сайте, без госномера). carType: sale — салон (id из find_sale_cars), rental — прокат (id из rental_cars). count — сколько фото, по умолчанию 10; «все фото» — 40.',
+    args: z.object({ carType: z.enum(['sale', 'rental']), carId: z.string().min(5).max(40), count: z.number().int().min(1).max(40).optional() }),
+    async run(a, ctx) {
+      const car = await carFor(ctx.user, a.carType, a.carId);
+      if (!car) return { error: 'Автомобиль не найден или нет доступа' };
+      const all = sitePhotos(car);
+      if (!all.length) return { error: 'У этой машины в CRM нет фото' };
+      const photos = all.slice(0, a.count ?? 10);
+      (ctx.outgoing ??= []).push({ kind: 'photos', caption: `${car.title}, ${car.year}`, photos });
+      return { willSend: photos.length, totalInCrm: all.length, note: 'Фото придут сразу после твоего ответа. Напиши одной короткой фразой, что отправляешь.' };
+    },
+  }),
+
+  car_documents: tool({
+    description: 'Какие документы загружены в карточку автомобиля: ПТС, СТС, ОСАГО, КАСКО, договор, Автотека, отчёт диагностики и другие. carType и carId — как в send_car_photos. Сам ничего не отправляет.',
+    args: z.object({ carType: z.enum(['sale', 'rental']), carId: z.string().min(5).max(40) }),
+    async run(a, ctx) {
+      if (!seesDocs(ctx.user, a.carType)) return { error: 'Нет права смотреть документы этой машины' };
+      const car = await carFor(ctx.user, a.carType, a.carId);
+      if (!car) return { error: 'Автомобиль не найден или нет доступа' };
+      const files = await db.carFile.findMany({ where: { carType: a.carType === 'sale' ? 'salecar' : 'vehicle', carId: car.id }, orderBy: { createdAt: 'desc' }, take: 40 });
+      // Подписи договоров и ПТС могут содержать имена — модели отдаём только вид; у отчётов подпись нужна для выбора.
+      return { car: `${car.title}, ${car.year}`, documents: files.map((f) => ({ fileId: f.id, kind: carFileLabel(f), ...(['report', 'autoteka', 'diagnostic'].includes(f.kind) ? { title: f.title } : {}), uploadedAt: fmtDateTime(f.createdAt) })), ...(files.length ? {} : { note: 'Документов в карточке нет.' }) };
+    },
+  }),
+
+  send_car_documents: tool({
+    description: 'Прислать сотруднику в этот чат документы автомобиля. fileIds — из car_documents этой же машины, до 10. Отправляй только те, что попросили.',
+    args: z.object({ carType: z.enum(['sale', 'rental']), carId: z.string().min(5).max(40), fileIds: z.array(z.string().min(5).max(40)).min(1).max(10) }),
+    async run(a, ctx) {
+      if (ctx.chatId.startsWith('-')) return { error: 'Документы отправляются только в личный чат с ботом' };
+      if (!seesDocs(ctx.user, a.carType)) return { error: 'Нет права смотреть документы этой машины' };
+      const car = await carFor(ctx.user, a.carType, a.carId);
+      if (!car) return { error: 'Автомобиль не найден или нет доступа' };
+      const files = await db.carFile.findMany({ where: { id: { in: a.fileIds }, carType: a.carType === 'sale' ? 'salecar' : 'vehicle', carId: car.id } });
+      if (!files.length) return { error: 'Таких документов у этой машины нет — возьми fileId из car_documents' };
+      (ctx.outgoing ??= []).push({ kind: 'docs', carType: a.carType, carId: car.id, title: `${car.title}, ${car.year}`, fileIds: files.map((f) => f.id) });
+      return { willSend: files.map(carFileLabel), note: 'Файлы придут сразу после твоего ответа. Напиши одной короткой фразой, что отправляешь.' };
     },
   }),
 
@@ -194,10 +252,11 @@ const STEP_SCHEMA = {
 function instructions(u: SessionUser, now: Date) {
   return `Ты — помощник сотрудника CRAVE (премиальные автомобили в Москве: продажа, прокат, сервис) в Telegram. Сотрудник: ${u.fullName}.
 Сейчас в Москве: ${fmtWeekday(now)}, ${toLocalInput(now)}.
-Помогаешь с рабочими задачами: КП по машинам салона, наличие и цены, свободные даты и стоимость проката, поиск заявок и их суть, напоминания.
+Помогаешь с рабочими задачами: КП по машинам салона, фото и документы машин (ПТС, ОСАГО, Автотека, отчёты диагностики), наличие и цены, свободные даты и стоимость проката, поиск заявок и их суть, напоминания.
 Отвечай строго одним JSON: {"action":"tool"|"reply","tool":"...","args_json":"{...}","text":"..."}. action=tool — вызвать инструмент (результат придёт следующим сообщением, до 5 вызовов подряд); action=reply — итоговый ответ сотруднику в text.
 Все цифры, машины, даты и заявки — только из результатов инструментов. Не придумывай. Если инструмент вернул ошибку прав — так и скажи.
 КП и напоминания только готовишь (prepare_kp, prepare_reminder) — отправляются они после кнопки «Да». Если машина названа неоднозначно и нашлось несколько — спроси, какую именно, коротко перечислив варианты.
+Фото и документы приходят сотруднику сразу, без кнопки. «Скинь фото» — send_car_photos. «Пришли Автотеку», «документы на …» — сначала car_documents, затем send_car_documents; если нужного документа нет, скажи об этом и назови, какие есть. Не обещай отправку, пока инструмент не вернул willSend.
 «Сделай КП» без цены — бери цену из CRM. «С НДС»/«без НДС» — параметр vat. Если сотрудник назвал цену («за 12,5 млн») — priceRub=12500000.
 Даты «завтра», «в пятницу», «на выходные» переводи в конкретные даты от текущей. Выходные для проката — с субботы 12:00 до понедельника 12:00, если не сказано иначе.
 Пиши коротко и по делу, по-деловому, без приветствий в каждом сообщении. Ссылки на заявки давай из поля url. Текст — без разметки.
@@ -218,11 +277,11 @@ function remember(chatId: string, q: string, a: string) {
   memory.set(chatId, { at: Date.now(), turns });
 }
 
-export type AssistantResult = { text: string; pending: { id: string; label: string }[]; steps: { tool: string; args: unknown; result: unknown }[] };
+export type AssistantResult = { text: string; pending: { id: string; label: string }[]; outgoing: Outgoing[]; steps: { tool: string; args: unknown; result: unknown }[] };
 
 /** Ответ помощника на сообщение сотрудника (без отправки в Telegram — для бота и тестов). */
 export async function askAssistant(user: SessionUser, chatId: string, text: string, now = new Date()): Promise<AssistantResult> {
-  const ctx: Ctx = { user, chatId, pending: [] };
+  const ctx: Ctx & { outgoing: Outgoing[] } = { user, chatId, pending: [], outgoing: [] };
   const steps: AssistantResult['steps'] = [];
   const input: { role: 'user' | 'assistant'; content: string }[] = [...recall(chatId), { role: 'user', content: text.slice(0, 2000) }];
   for (let i = 0; i < 6; i++) {
@@ -237,9 +296,9 @@ export async function askAssistant(user: SessionUser, chatId: string, text: stri
     }
     const answer = (step.text || (!r.text.trim().startsWith('{') ? r.text : '') || 'Не получилось разобрать задачу — переформулируйте, пожалуйста.').trim().slice(0, 3500);
     remember(chatId, text, answer);
-    return { text: answer, pending: ctx.pending, steps };
+    return { text: answer, pending: ctx.pending, outgoing: ctx.outgoing, steps };
   }
-  return { text: 'Задача оказалась слишком длинной — разбейте её на части, пожалуйста.', pending: ctx.pending, steps };
+  return { text: 'Задача оказалась слишком длинной — разбейте её на части, пожалуйста.', pending: ctx.pending, outgoing: [], steps };
 }
 
 // ---------- Telegram ----------
@@ -247,6 +306,32 @@ export async function askAssistant(user: SessionUser, chatId: string, text: stri
 /** Сообщение сотрудника из бота → в очередь (ответ вебхуку сразу, порядок по чату, повтор Telegram не дублирует). */
 export async function queueStaffMessage(userId: string, chatId: string, text: string, updateId: number) {
   await enqueue('staff.ask', { userId, chatId, text }, { key: `staff:${chatId}`, dedupe: `tg-staff-update:${updateId}` });
+}
+
+/** Отправка фото и документов. Ошибка не роняет задание: повтор прислал бы всё второй раз. */
+export async function deliver(user: SessionUser, chatId: string, items: Outgoing[]) {
+  for (const x of items) {
+    const failed: string[] = [];
+    try {
+      if (x.kind === 'photos') {
+        const photos: Buffer[] = [];
+        for (const p of x.photos) { const b = await readCarPhoto(p); if (b) photos.push(b); }
+        const sent = photos.length ? await sendPhotos('staff', chatId, photos, esc(x.caption)) : 0;
+        if (sent < x.photos.length) failed.push(`фото: отправлено ${sent} из ${x.photos.length}`);
+      } else {
+        for (const f of await db.carFile.findMany({ where: { id: { in: x.fileIds } } })) {
+          const data = await readCarFile(f);
+          const r = data ? await sendFile('staff', chatId, data, carFileName(f), f.mime, `${esc(x.title)} · ${esc(carFileLabel(f))}`) : null;
+          if (!r?.ok) { failed.push(carFileLabel(f)); continue; }
+          await audit(db, user.id, 'car.file.send', x.carType === 'sale' ? 'salecar' : 'vehicle', x.carId, { kind: f.kind, title: f.title, via: 'assistant' });
+        }
+      }
+    } catch (e) {
+      console.error('[staff-assistant] отправка файлов', e);
+      failed.push(x.kind === 'photos' ? 'фото' : 'документы');
+    }
+    if (failed.length) await sendMessage('staff', chatId, `Не удалось отправить (${esc(failed.join('; '))}). Попробуйте ещё раз или откройте карточку машины в CRM.`);
+  }
 }
 
 async function loadUser(id: string) {
@@ -274,6 +359,7 @@ onJob('staff.ask', async (p: { userId: string; chatId: string; text: string }) =
   }
   const buttons: Button[][] = res.pending.map((x) => [{ text: `Да: ${x.label.slice(0, 40)}`, data: `sa:y:${x.id}` }, { text: 'Отмена', data: `sa:n:${x.id}` }]);
   await sendMessage('staff', p.chatId, esc(res.text) + (res.pending.length ? `\n\n${res.pending.map((x) => `• ${esc(x.label)}`).join('\n')}` : ''), buttons.length ? buttons : undefined);
+  if (res.outgoing.length) await deliver(user, p.chatId, res.outgoing);
 });
 
 /** Кнопка «Да» / «Отмена» под предложением помощника. Возвращает текст для всплывающего ответа. */

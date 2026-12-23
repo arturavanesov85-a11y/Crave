@@ -1,10 +1,10 @@
 // Блок «Документы» в карточке автомобиля: загрузка файлов (PDF, фото, Word, Excel), просмотр, удаление.
 import { db } from '@/lib/db';
+import { CAR_FILE_KIND } from '@/lib/car-media';
 import { fmtDateTime } from '@/lib/dates';
 import { ActionDialog, ActionForm } from '@/components/crm/ActionForm';
 import { carFileAction } from '@/app/crm/actions';
 
-export const CAR_FILE_KIND: Record<string, string> = { pts: 'ПТС', sts: 'СТС', osago: 'ОСАГО', kasko: 'КАСКО', contract: 'Договор', report: 'Отчёт диагностики', diagnostic: 'Диагностическая карта', other: 'Другое' };
 const size = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} МБ` : `${Math.max(1, Math.round(b / 1024))} КБ`);
 
 export async function CarFiles({ carType, carId, canWrite, title = 'Документы' }: { carType: 'vehicle' | 'salecar'; carId: string; canWrite: boolean; title?: string }) {
