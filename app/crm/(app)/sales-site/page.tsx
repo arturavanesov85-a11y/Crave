@@ -27,7 +27,7 @@ export default async function SalesSite() {
           <label key={f.key} className="field">
             {f.label}
             {'multiline' in f && f.multiline ? (
-              <textarea className="input" name={f.key} rows={3} defaultValue={t[f.key]} placeholder={f.default} />
+              <textarea className="input" name={f.key} rows={f.key === 'auto.adCompany' ? 16 : 3} defaultValue={t[f.key]} placeholder={f.default} />
             ) : (
               <input className="input" name={f.key} defaultValue={t[f.key]} placeholder={f.default || 'общие контакты CRAVE'} />
             )}

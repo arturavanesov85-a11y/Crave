@@ -6,12 +6,11 @@ import { readFile } from 'node:fs/promises';
 import { join, normalize } from 'node:path';
 import PDFDocument from 'pdfkit';
 import sharp from 'sharp';
-import { json } from './db';
 import { rub } from './money';
 import { PUBLIC_MEDIA_DIR } from './public-media';
-import { equipmentGroups } from './sales';
+import { optionGroups } from './sale-text';
 
-type Car = { title: string; make: string; model: string; year: number; mileageKm: number; powerHp: number | null; engine: string | null; transmission: string | null; drive: string | null; color: string | null; colorInterior: string | null; equipment: string | null; photos: string | null; platePhoto?: boolean };
+type Car = { title: string; make: string; model: string; year: number; mileageKm: number; powerHp: number | null; engine: string | null; transmission: string | null; drive: string | null; color: string | null; colorInterior: string | null; highlights?: string | null; equipment: string | null; photos: string | null; platePhoto?: boolean };
 export type KpOptions = { price: number | null; vat: boolean };
 
 const FONTS = join(process.cwd(), 'assets', 'fonts');
@@ -108,7 +107,7 @@ export async function buildKp(car: Car, opt: KpOptions): Promise<Buffer> {
   if (images[0]) photo(images[0], M, y, W - 2 * M, H - y - 32);
 
   // 2. Оснащение — две колонки, при нехватке места продолжается на следующей странице
-  const groups = equipmentGroups(json<string[]>(car.equipment, []));
+  const groups = optionGroups(car);
   if (groups.length) {
     const colW = (W - 2 * M - 30) / 2;
     const top = M + 96, bottom = H - 50;

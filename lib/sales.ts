@@ -1,5 +1,6 @@
 // Автомобили в продаже (сайт автосалона).
 import { db, json } from './db';
+import { carEquipment, carHighlights } from './sale-text';
 
 export const SALE_STATUS: Record<string, string> = { draft: 'Черновик', published: 'В продаже', reserved: 'Забронирован', sold: 'Продан' };
 export const SUPPLY: Record<string, string> = { stock: 'В наличии', transit: 'В пути', order: 'Под заказ' };
@@ -17,21 +18,6 @@ export const BUYER_FIELDS = [
   ['address', 'Адрес регистрации'],
 ] as const;
 export type Buyer = Partial<Record<(typeof BUYER_FIELDS)[number][0], string>>;
-
-/** Комплектация: строка, которая заканчивается двоеточием, — заголовок группы («Салон и комфорт:»). */
-export function equipmentGroups(lines: string[]): { title: string | null; items: string[] }[] {
-  const out: { title: string | null; items: string[] }[] = [];
-  for (const l of lines) {
-    // Пустые строки и строки-разделители («━━━━») — оформление текста для Авито, в списке на сайте не нужны.
-    if (!/[\p{L}\p{N}]/u.test(l)) continue;
-    if (/:\s*$/.test(l)) out.push({ title: l.replace(/:\s*$/, ''), items: [] });
-    else {
-      if (!out.length) out.push({ title: null, items: [] });
-      out[out.length - 1].items.push(l);
-    }
-  }
-  return out.filter((g) => g.items.length);
-}
 
 export function toPublic(c: Awaited<ReturnType<typeof db.saleCar.findFirstOrThrow>>) {
   return {
@@ -53,7 +39,8 @@ export function toPublic(c: Awaited<ReturnType<typeof db.saleCar.findFirstOrThro
     color: c.color,
     colorInterior: c.colorInterior,
     description: c.description,
-    equipment: json<string[]>(c.equipment, []),
+    highlights: carHighlights(c),
+    equipment: carEquipment(c),
     photos: sitePhotos(c),
     supply: c.supply as Supply,
     etaAt: c.etaAt,
@@ -87,31 +74,4 @@ export async function yandexSaleCars() {
 export function sitePhotos(c: { photos: string | null; platePhoto?: boolean }): string[] {
   const all = json<string[]>(c.photos, []);
   return c.platePhoto && all.length > 1 ? all.slice(0, -1) : all;
-}
-
-/** Текст «Описание и комплектация», который подставляется в новое объявление. */
-export const SALE_TEXT_TEMPLATE = [
-  'CRAVE | DRIVE YOUR EMOTIONS', '',
-  'Премиальные автомобили в наличии и под заказ', '',
-  'CRAVE — продажа и индивидуальный подбор автомобилей премиум-класса с полным сопровождением сделки', '',
-  '✓ Автомобили в наличии и поставка под заказ', '',
-  '✓ Лизинг и автокредитование', '',
-  '✓ Страхование ОСАГО и КАСКО', '',
-  '✓ Прокат премиальных автомобилей', '',
-  '✓ Сервисное обслуживание', '',
-  'CRAVE — ваш автомобильный партнер', '',
-  '━━━━━━━━━━━━━━━━━━━━', '',
-  'ИНФОРМАЦИЯ ОБ АВТОМОБИЛЕ', '', '',
-].join('\n');
-
-/** Текст из поля в строки: пустые строки сохраняются (не больше одной подряд), по краям — убираются. */
-export function textLines(text: string): string[] {
-  const out: string[] = [];
-  for (const raw of text.replace(/\r/g, '').split('\n')) {
-    const l = raw.trimEnd();
-    if (!l.trim() && (!out.length || !out[out.length - 1].trim())) continue;
-    out.push(l.trim() ? l : '');
-  }
-  while (out.length && !out[out.length - 1].trim()) out.pop();
-  return out;
 }

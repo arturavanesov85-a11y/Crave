@@ -23,7 +23,7 @@ async function load(q: Record<string, string | number | undefined>) {
 export type CarInit = {
   vin: string; plate: string; make: string; model: string; year: string; generation: string; modification: string; complectation: string;
   bodyType: string; powerHp: string; drive: string; mileageKm: string; color: string; colorInterior: string; title: string; autoTitle: string;
-  description: string; equipment: string;
+  description: string; highlights: string; equipment: string;
   // продажа
   engine: string; transmission: string; owners: string; accident: string; wheel: string;
   // прокат
@@ -193,7 +193,8 @@ export function CarFields({ kind, init, isNew, showVin = true, showPlate = false
       </div>
 
       {rental ? <label className="field">Описание для сайта<textarea className="input" name="description" rows={4} defaultValue={init.description} /></label> : null}
-      <label className="field">{rental ? 'Комплектация' : 'Описание и комплектация (на сайте и на Авито)'} — по одному пункту в строке. Строка с двоеточием на конце — заголовок группы («Салон и комфорт:»)<textarea className="input" name="equipment" rows={rental ? 6 : 14} defaultValue={init.equipment} /></label>
+      {rental ? null : <label className="field">Главные опции — 3–8 отличий этой машины, по одному в строке<textarea className="input" name="highlights" rows={6} placeholder={'Карбоновый обвес\nДоводчики дверей'} defaultValue={init.highlights} /></label>}
+      <label className="field">{rental ? 'Комплектация' : 'Комплектация — подробный перечень'} — по одному пункту в строке. Строка с двоеточием на конце — заголовок группы («Салон и комфорт:»)<textarea className="input" name="equipment" rows={rental ? 6 : 14} defaultValue={init.equipment} /></label>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { rub } from './money';
 import { DRIVER_MIN_HOURS, tierLabel } from './pricing';
 import type { publicSaleCars } from './sales';
 import { rulesText } from './customers';
+import { noRepeat } from './sale-text';
 import { BODY_LABEL } from './site';
 
 type SaleCar = Awaited<ReturnType<typeof publicSaleCars>>[number];
@@ -29,7 +30,7 @@ const UTM = 'utm_source=yandex_maps&utm_medium=card';
 const esc = (s: string | number) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cut = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, '')}…`);
 /** «Porsche Cayenne S Cayenne S» → «Porsche Cayenne S». */
-export const noRepeat = (s: string) => s.replace(/(\s)(\S.{3,}?)\s+\2$/i, '$1$2');
+export { noRepeat };
 /** Строки с телефонами, ссылками и никами Яндекс не пропускает. */
 export const allowed = (l: string) => !/(https?:|www\.|t\.me|@\w|\b[\w-]+\.(ru|com|рф)\b|(\+7|\b8)[\s(-]*\d{3}[\s)-]*\d{3})/i.test(l);
 
@@ -87,9 +88,8 @@ export function saleOffer(c: SaleCar, base: string, photoUrl: (p: string) => str
     `${c.year} год`, c.mileageKm ? `пробег ${c.mileageKm.toLocaleString('ru-RU')} км` : 'без пробега', BODY_LABEL[c.bodyType]?.toLowerCase(),
     c.engine, c.powerHp ? `${c.powerHp} л.с.` : null, c.transmission, c.drive ? `привод ${c.drive}` : null, c.color ? `цвет ${c.color}` : null,
   ].filter(Boolean).join(', ');
-  // Вступление о компании одинаково у всех машин — в прайс-лист идёт только то, что после него.
-  const start = c.equipment.findIndex((l) => /^информация об автомобиле/i.test(l.trim()));
-  const text = [...(c.description ?? '').split('\n'), ...c.equipment.slice(start + 1)].map((l) => l.trim()).filter((l) => l && allowed(l));
+  // Блока о компании в прайс-листе нет: только главные опции и комплектация.
+  const text = [...c.highlights, ...c.equipment].filter(allowed);
   return {
     id: `sale${c.id}`, category: 2, unit: null, available: c.status !== 'reserved', vendor: c.make, price: Math.round(c.price / 100),
     name: cut(`${noRepeat(c.title)}, ${c.year}`, 250),

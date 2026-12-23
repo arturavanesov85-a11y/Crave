@@ -4,11 +4,14 @@ import { toLocalInput } from '@/lib/dates';
 import { saleCarSaveAction } from '../../sales-actions';
 import { CarFields } from '@/components/crm/CarFields';
 import { saleCarInit } from '@/lib/car-init';
+import { SaleTextPreview } from '@/components/crm/SaleTextPreview';
+import { autoTexts } from '@/lib/site-settings';
 import { PhotoInput } from '@/components/crm/PhotoInput';
 
-type Car = { id: string; make: string; model: string; year: number; mileageKm: number; price: number | null; priceVat: boolean; status: string; bodyType: string; powerHp: number | null; engine: string | null; transmission: string | null; drive: string | null; color: string | null; colorInterior: string | null; description: string | null; equipment: string | null; vin: string | null; note: string | null; plate: string | null; title: string; avito: string | null; supply: string; etaAt: Date | null; etaNote: string | null } | null;
+type Car = { id: string; make: string; model: string; year: number; mileageKm: number; price: number | null; priceVat: boolean; status: string; bodyType: string; powerHp: number | null; engine: string | null; transmission: string | null; drive: string | null; color: string | null; colorInterior: string | null; description: string | null; highlights: string | null; equipment: string | null; vin: string | null; note: string | null; plate: string | null; title: string; avito: string | null; supply: string; etaAt: Date | null; etaNote: string | null } | null;
 
-export function SaleCarForm({ car, vehicles }: { car: Car; vehicles?: { id: string; title: string }[] }) {
+export async function SaleCarForm({ car, vehicles }: { car: Car; vehicles?: { id: string; title: string }[] }) {
+  const company = (await autoTexts())['auto.adCompany'];
   const v = (x: string | number | null | undefined) => (x == null ? '' : String(x));
   return (
     <ActionForm keepValues action={saleCarSaveAction} submit={car ? 'Сохранить' : 'Добавить автомобиль'} hidden={car ? { id: car.id } : undefined} className="stack">
@@ -62,6 +65,8 @@ export function SaleCarForm({ car, vehicles }: { car: Car; vehicles?: { id: stri
       <section className="card pad stack">
         <h2>Автомобиль</h2>
         <CarFields kind="sale" isNew={!car} init={saleCarInit(car)} showPlate />
+        <SaleTextPreview company={company} />
+        <p className="muted small">Так описание выглядит на сайте, Авито и Авто.ру. Марка, модель и цвета берутся из полей выше, блок о компании общий для всех машин: он меняется в «Настройках сайтов» → «Салон».</p>
       </section>
 
       {car ? null : <section className="card pad stack">

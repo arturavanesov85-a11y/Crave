@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
-import { db, json } from '@/lib/db';
+import { db } from '@/lib/db';
 import { fmtDate } from '@/lib/dates';
 import { rub } from '@/lib/money';
 import { can } from '@/lib/permissions';
@@ -9,7 +9,7 @@ import { SUPPLY, sitePhotos } from '@/lib/sales';
 import { BODY_LABEL } from '@/lib/site';
 import { Gallery } from '@/components/site/Gallery';
 import { TgKpButton } from '@/components/tg/TgKpButton';
-import { equipmentGroups } from '@/lib/sales';
+import { optionGroups } from '@/lib/sale-text';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,7 @@ export default async function TgCar({ params }: { params: Promise<{ id: string }
   const c = await db.saleCar.findUnique({ where: { id: (await params).id } });
   if (!c || !['draft', 'published', 'reserved'].includes(c.status) || (c.status === 'draft' && !can(user, 'tg.drafts'))) notFound();
   const photos = sitePhotos(c);
-  const equipment = json<string[]>(c.equipment, []);
+  const options = optionGroups(c);
   const specs: [string, string | null][] = [
     ['Наличие', c.supply === 'stock' ? 'В наличии' : `${SUPPLY[c.supply]}${c.etaAt ? ` · прибытие ${fmtDate(c.etaAt)}` : ''}${c.etaNote ? ` · ${c.etaNote}` : ''}`],
     ['Год', String(c.year)],
@@ -49,11 +49,10 @@ export default async function TgCar({ params }: { params: Promise<{ id: string }
           <div key={k}><dt className="muted small">{k}</dt><dd>{v}</dd></div>
         ))}
       </dl>
-      {c.description ? <p className="text-2" style={{ whiteSpace: 'pre-line' }}>{c.description}</p> : null}
-      {equipment.length ? (
+      {options.length ? (
         <section className="stack" style={{ gap: 6 }}>
           <h2 style={{ fontSize: 17, fontWeight: 600 }}>Комплектация</h2>
-          {equipmentGroups(equipment).map((g, i) => (
+          {options.map((g, i) => (
             <div key={i} className="stack" style={{ gap: 2 }}>
               {g.title ? <span className="eyebrow" style={{ marginTop: 6 }}>{g.title}</span> : null}
               <ul className="text-2" style={{ margin: 0, paddingLeft: 20 }}>{g.items.map((e) => <li key={e}>{e}</li>)}</ul>

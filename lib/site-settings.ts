@@ -1,5 +1,6 @@
 // Редактируемые из CRM тексты сайтов. Если значение не задано — используется текст по умолчанию.
 import { db } from './db';
+import { DEFAULT_COMPANY } from './sale-text';
 
 export const AUTO_FIELDS = [
   { key: 'auto.heroTitle', label: 'Заголовок первого экрана', default: 'Покупка автомобиля' },
@@ -9,6 +10,7 @@ export const AUTO_FIELDS = [
   { key: 'auto.orderTitle', label: 'Заголовок раздела «Под заказ»', default: 'Авто под заказ' },
   { key: 'auto.brandsTitle', label: 'Заголовок блока марок в «Под заказ»', default: 'Привезём автомобили марок' },
   { key: 'auto.orderText', label: 'Текст раздела «Под заказ»', default: 'Подберём и привезём автомобиль под ваши требования. Опишите марку, модель, комплектацию и бюджет — менеджер рассчитает варианты и сроки.', multiline: true },
+  { key: 'auto.adCompany', label: 'Блок о компании в описании всех машин (сайт, Авито, Авто.ру)', default: DEFAULT_COMPANY, multiline: true },
   { key: 'auto.phone', label: 'Телефон автосалона', default: '' },
   { key: 'auto.address', label: 'Адрес автосалона', default: '' },
   { key: 'auto.hours', label: 'Часы работы', default: '' },

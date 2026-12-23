@@ -4,6 +4,7 @@ import { currentUser } from '@/lib/auth';
 import { db, json } from '@/lib/db';
 import { audit, formatPhone } from '@/lib/orders';
 import { can } from '@/lib/permissions';
+import { carEquipment, carHighlights } from '@/lib/sale-text';
 import { DEAL_KIND, SALE_STATUS, SUPPLY } from '@/lib/sales';
 import { BODY_LABEL } from '@/lib/site';
 
@@ -42,6 +43,7 @@ export async function GET() {
     { header: 'Менеджер', key: 'manager', width: 20 },
     { header: 'Дата сделки', key: 'dealAt', width: 12, style: { numFmt: 'dd.mm.yyyy' } },
     { header: 'Фото', key: 'photos', width: 7 },
+    { header: 'Главные опции', key: 'highlights', width: 40 },
     { header: 'Комплектация', key: 'equipment', width: 50 },
     { header: 'Заметка', key: 'note', width: 30 },
   ];
@@ -54,7 +56,7 @@ export async function GET() {
       color: c.color, interior: c.colorInterior, vin: c.vin,
       deal: d ? DEAL_KIND[d.kind] : '', client: d?.clientName ?? '', phone: d ? formatPhone(d.clientPhone) : '', dealPrice: d ? d.price / 100 : null,
       manager: d ? users.get(d.managerId) ?? '' : '', dealAt: d?.createdAt ?? null,
-      photos: json<string[]>(c.photos, []).length, equipment: json<string[]>(c.equipment, []).join('; '), note: c.note,
+      photos: json<string[]>(c.photos, []).length, highlights: carHighlights(c).join('; '), equipment: carEquipment(c).join('; '), note: c.note,
     });
   });
   const head = ws.getRow(1);

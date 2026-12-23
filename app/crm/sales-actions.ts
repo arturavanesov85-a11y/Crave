@@ -9,8 +9,9 @@ import { parseRub } from '@/lib/money';
 import { parseLocal } from '@/lib/dates';
 import { can, Forbidden } from '@/lib/permissions';
 import { audit, normalizePhone } from '@/lib/orders';
-import { BUYER_FIELDS, sitePhotos, textLines, type Buyer } from '@/lib/sales';
+import { BUYER_FIELDS, sitePhotos, type Buyer } from '@/lib/sales';
 import { removePublicFolder, removePublicPhoto, savePublicPhotos } from '@/lib/public-media';
+import { cleanEquipment, cleanHighlights } from '@/lib/sale-text';
 import { AUTO_FIELDS } from '@/lib/site-settings';
 
 export type ActionState = { error?: string; ok?: string } | undefined;
@@ -72,7 +73,8 @@ export async function saleCarSaveAction(_: ActionState, fd: FormData): Promise<A
     const status = locked ? existing.status : asked;
     const powerRaw = str(fd, 'powerHp') || (src ? String(src.powerHp) : '');
     const eqText = str(fd, 'equipment');
-    const equipment = eqText ? textLines(eqText) : src ? [...(src.description ? [src.description] : []), ...json<string[]>(src.equipment, [])] : [];
+    const equipment = cleanEquipment(eqText ? eqText.split('\n') : src ? json<string[]>(src.equipment, []) : []);
+    const highlights = cleanHighlights(str(fd, 'highlights').split('\n'));
 
     // Поля каталога Авито: модификация проверяется по каталогу, остальное — как выбрали.
     const { findModification } = await import('@/lib/avito');
@@ -103,7 +105,9 @@ export async function saleCarSaveAction(_: ActionState, fd: FormData): Promise<A
       drive: str(fd, 'drive') || src?.drive || null,
       color: str(fd, 'color') || src?.colorExterior || null,
       colorInterior: str(fd, 'colorInterior') || src?.colorInterior || null,
-      description: null, // описание у машин в продаже — в «Комплектации» (одно поле для сайта и Авито)
+      description: null, // описание собирается из полей карточки (lib/sale-text.ts)
+      // страница, открытая до обновления, поля «Главные опции» не присылает — не стираем
+      ...(fd.has('highlights') ? { highlights: highlights.length ? JSON.stringify(highlights) : null } : {}),
       equipment: equipment.length ? JSON.stringify(equipment) : null,
       vin: str(fd, 'vin').toUpperCase() || null,
       plate: str(fd, 'plate').toUpperCase().replace(/\s/g, '') || null,
@@ -290,7 +294,7 @@ export async function siteTextsAction(_: ActionState, fd: FormData): Promise<Act
     const changed: string[] = [];
     for (const f of AUTO_FIELDS) {
       if (!fd.has(f.key)) continue;
-      const value = String(fd.get(f.key) ?? '').trim().slice(0, 2000);
+      const value = String(fd.get(f.key) ?? '').replace(/\r/g, '').trim().slice(0, 2000);
       const current = await db.siteSetting.findUnique({ where: { key: f.key } });
       // Пустое поле или текст по умолчанию — храним как «по умолчанию».
       if (!value || value === f.default) {

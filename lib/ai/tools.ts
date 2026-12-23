@@ -9,6 +9,7 @@ import { publicVehicles } from '@/lib/catalog';
 import { rub } from '@/lib/money';
 import { quoteFor } from '@/lib/orders';
 import { SUPPLY } from '@/lib/sales';
+import { carEquipment, carHighlights } from '@/lib/sale-text';
 import { BODY_LABEL, CONTACTS, DIRECTION_URLS } from '@/lib/site';
 import { audit } from '@/lib/orders';
 import { fire } from '@/lib/notify';
@@ -150,7 +151,7 @@ export const TOOLS = {
           ...salePrice(c),
           availability: c.status === 'reserved' ? 'забронирован другим клиентом' : SUPPLY[c.supply], eta: c.etaNote ?? (c.etaAt ? fmtDate(c.etaAt) : null),
           engine: c.engine, powerHp: c.powerHp, transmission: c.transmission, drive: c.drive, color: c.color, interior: c.colorInterior, body: BODY_LABEL[c.bodyType] ?? c.bodyType,
-          equipment: json<string[]>(c.equipment, []).slice(0, 25), description: c.description?.slice(0, 1500) ?? null, url: saleUrl(c.slug),
+          mainOptions: carHighlights(c), equipment: carEquipment(c).slice(0, 60), url: saleUrl(c.slug),
           updatedAt: fmtDateTime(c.updatedAt ?? c.createdAt),
         };
       }

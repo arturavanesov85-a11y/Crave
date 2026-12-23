@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { Gallery } from '@/components/site/Gallery';
 import { LeadForm } from '@/components/site/LeadForm';
 import { arrivalLine, salePrice } from '@/components/site/SaleCarCard';
-import { equipmentGroups, publicSaleCar } from '@/lib/sales';
+import { publicSaleCar } from '@/lib/sales';
+import { autoTexts } from '@/lib/site-settings';
+import { SALE_BRAND, carLines, companyLines, equipmentGroups } from '@/lib/sale-text';
 import { BODY_LABEL } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +21,8 @@ export default async function SaleCarPage({ params, searchParams }: Props) {
   const c = await publicSaleCar((await params).slug);
   if (!c) notFound();
   const sp = await searchParams;
+  const about = carLines({ ...c, highlights: JSON.stringify(c.highlights), equipment: null });
+  const company = companyLines((await autoTexts())['auto.adCompany']);
   const specs: [string, string | null][] = [
     ['Год', String(c.year)],
     ['Пробег', `${c.mileageKm.toLocaleString('ru-RU')} км`],
@@ -48,7 +52,10 @@ export default async function SaleCarPage({ params, searchParams }: Props) {
               {specs.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="muted small">{k}</dt><dd style={{ margin: 0, fontWeight: 600, fontSize: 18 }}>{v}</dd></div>)}
             </dl>
           </section>
-          {c.description ? <p className="text-2" style={{ fontSize: 17, whiteSpace: 'pre-line' }}>{c.description}</p> : null}
+          <section className="stack" style={{ gap: 12 }}>
+            <h2 className="section-title" style={{ fontSize: 28 }}>Описание</h2>
+            <div className="text-2" style={{ fontSize: 17, whiteSpace: 'pre-line' }}>{[SALE_BRAND, '', ...about, '', ...company].join('\n')}</div>
+          </section>
           {c.equipment.length ? (
             <section className="stack" style={{ gap: 8 }}>
               <h2 className="section-title" style={{ fontSize: 28 }}>Комплектация</h2>

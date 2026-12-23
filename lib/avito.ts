@@ -3,6 +3,7 @@
 // модификация); свои данные (тюнинг, мощность после чипа) менеджер пишет в описании.
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { carEquipment, carHighlights, saleLines } from './sale-text';
 
 // [марка, модель, поколение, модификация, год с, год по, кузов, дверей, топливо, привод, коробка, л.с., объём, комплектации]
 export type CatalogRow = [string, string, string, string, number, number, string, number, string, string, string, number, string, string[]];
@@ -50,7 +51,7 @@ export async function findModification(make: string, model: string, generation: 
 export type AvitoAd = {
   make: string; model: string; generation: string; modification: string; complectation: string;
   price: number | null; // рубли; пусто — берём цену машины
-  owners: string; accident: string; wheel: string; color: string; address: string; description: string;
+  owners: string; accident: string; wheel: string; color: string; address: string;
   avitoId?: string;
 };
 
@@ -64,7 +65,7 @@ export function guessColor(c: string | null) {
   return AVITO_COLORS.find((x) => s.includes(x.toLowerCase().replace('ё', 'е').slice(0, 4))) ?? '';
 }
 
-type Car = { id: string; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null };
+type Car = { id: string; title: string; colorInterior: string | null; highlights?: string | null; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null };
 
 /** Поля каталога Авито, которые хранятся у машины рядом с обычными (марка и модель — общие). */
 // avitoId — номер объявления, которое уже размещено на Авито вручную: с ним автозагрузка
@@ -84,12 +85,11 @@ export function saleAdId(car: { id: string; avito: string | null }) {
 /** Объявление Авито из карточки машины: одна карточка — и сайт, и Авито. */
 export function adFromCar(car: Car): AvitoAd {
   const x = avitoExtra(car);
-  const desc = [car.price && car.priceVat ? 'Цена указана с НДС.' : '', car.description ?? ''].filter(Boolean).join('\n');
-  return { make: car.make, model: car.model, ...x, price: car.price ? Math.round(car.price / 100) : null, color: guessColor(car.color), address: AVITO_DEFAULT_ADDRESS, description: desc };
+  return { make: car.make, model: car.model, ...x, price: car.price ? Math.round(car.price / 100) : null, color: guessColor(car.color), address: AVITO_DEFAULT_ADDRESS };
 }
 
 /** Чего не хватает, чтобы объявление приняли. Пустой список — можно отправлять. */
-export async function avitoProblems(car: Pick<Car, 'mileageKm' | 'vin' | 'price' | 'photos' | 'equipment'> & { plate?: string | null; platePhoto?: boolean }, ad: AvitoAd | null) {
+export async function avitoProblems(car: Pick<Car, 'mileageKm' | 'vin' | 'price' | 'photos' | 'equipment' | 'highlights'> & { plate?: string | null; platePhoto?: boolean }, ad: AvitoAd | null) {
   const p: string[] = [];
   if (!ad) return ['поля Авито не заполнены'];
   if (!ad.make || !ad.model || !ad.generation || !ad.modification) p.push('выберите модификацию по каталогу Авито');
@@ -100,22 +100,19 @@ export async function avitoProblems(car: Pick<Car, 'mileageKm' | 'vin' | 'price'
   if (!ad.color) p.push('цвет кузова не из списка Авито');
   if (!ad.owners) p.push('не указано число владельцев');
   if (!JSON.parse(car.photos || '[]').length) p.push('нет фото');
-  if (!avitoDescription(ad.description || '', car.equipment)) p.push('нет описания и комплектации');
+  if (!carHighlights(car).length && !carEquipment(car).length) p.push('нет главных опций и комплектации');
   if (car.plate && !car.platePhoto) p.push('машина на учёте: добавьте последним фото с госномером и отметьте «Последнее фото — только для Авито и Авто.ру»');
   return p;
 }
 
-/** Описание для Авито: текст описания, затем комплектация (строка с «:» на конце — подзаголовок). До 7500 знаков. */
-export function avitoDescription(description: string, equipment: string | null) {
-  let eq: string[] = [];
-  try { eq = equipment ? JSON.parse(equipment) : []; } catch { eq = []; }
-  const parts = [
-    ...description.split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => `<p>${esc(l)}</p>`),
-    // пустая строка в тексте — пустая строка и в объявлении
-    ...eq.map((l) => l.trim()).map((l) => (!l ? '<br>' : l.endsWith(':') ? `<p><strong>${esc(l)}</strong></p>` : `<p>${esc(l)}</p>`)),
-  ];
+/** Описание для Авито (lib/sale-text.ts) в разметке: пустая строка — отступ, заголовки групп жирным. До 7500 знаков, лишнее отрезается целыми строками. */
+export function avitoDescription(car: Parameters<typeof saleLines>[0], company: string) {
   let out = '';
-  for (const x of parts) { if (out.length + x.length > 7400) break; out += x; }
+  for (const l of saleLines(car, company, true)) {
+    const x = !l.text ? '<br>' : l.head ? `<p><strong>${esc(l.text)}</strong></p>` : `<p>${esc(l.text)}</p>`;
+    if (out.length + x.length > 7400) break;
+    out += x;
+  }
   return out;
 }
 
@@ -124,12 +121,12 @@ const cdata = (s: string) => `<![CDATA[${s.replace(/]]>/g, ']]]]><![CDATA[>')}]]
 const tag = (k: string, v: string | number | null | undefined) => (v === null || v === undefined || v === '' ? '' : `<${k}>${esc(v)}</${k}>`);
 
 /** Один элемент <Ad> файла автозагрузки. photoUrl — абсолютный адрес JPEG для каждого фото. */
-export async function avitoAdXml(car: Pick<Car, 'id' | 'avito' | 'year' | 'mileageKm' | 'vin' | 'price' | 'description' | 'photos' | 'equipment'> & { plate?: string | null }, ad: AvitoAd, photoUrl: (p: string) => string) {
+export async function avitoAdXml(car: Pick<Car, 'id' | 'avito' | 'year' | 'mileageKm' | 'vin' | 'price' | 'priceVat' | 'title' | 'color' | 'colorInterior' | 'photos' | 'equipment' | 'highlights'> & { plate?: string | null }, ad: AvitoAd, photoUrl: (p: string) => string, company: string) {
   const mod = await findModification(ad.make, ad.model, ad.generation, ad.modification);
   if (!mod) return '';
   const price = ad.price ?? (car.price ? Math.round(car.price / 100) : 0);
   const photos = (JSON.parse(car.photos || '[]') as string[]).slice(0, 40);
-  const html = avitoDescription(ad.description || car.description || '', car.equipment);
+  const html = avitoDescription(car, company);
   return [
     '<Ad>',
     tag('Id', saleAdId(car)),

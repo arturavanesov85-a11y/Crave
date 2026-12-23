@@ -4,6 +4,7 @@
 // менеджер выбирает одну в карточке, выбор хранится в JSON машины (поле avito, ключ autoru).
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { saleText } from './sale-text';
 import { avitoExtra, findModification, guessColor, type ModInfo } from './avito';
 
 // [марка, модель (папка), модификация, tech_param_id, год с, год по (0 — по н.в.), кузов, комплектации]
@@ -120,7 +121,7 @@ export async function autoruMatch(car: { make: string; model: string; year: numb
 
 // ---------- Объявление ----------
 
-type Car = { id: string; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null; supply: string; status: string; plate?: string | null; platePhoto?: boolean };
+type Car = { id: string; title: string; colorInterior: string | null; highlights?: string | null; make: string; model: string; year: number; mileageKm: number; vin: string | null; price: number | null; priceVat: boolean; color: string | null; description: string | null; equipment: string | null; photos: string | null; avito: string | null; supply: string; status: string; plate?: string | null; platePhoto?: boolean };
 
 const OWNERS: Record<string, string> = { '1': 'Один владелец', '2': 'Два владельца', '3': 'Три владельца', '4+': 'Четыре и более' };
 // Цвета Авто.ру — как у Авито, но без «ё».
@@ -144,11 +145,9 @@ export function autoruProblems(car: Car, match: AutoruMatch) {
 const esc = (s: string | number) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const tag = (k: string, v: string | number | null | undefined) => (v === null || v === undefined || v === '' ? '' : `<${k}>${esc(v)}</${k}>`);
 
-/** Текст объявления: описание, затем комплектация. Авто.ру принимает до 30 000 знаков простого текста. */
-export function autoruDescription(car: Pick<Car, 'description' | 'equipment' | 'price' | 'priceVat'>) {
-  let eq: string[] = [];
-  try { eq = car.equipment ? JSON.parse(car.equipment) : []; } catch { eq = []; }
-  return [car.description ?? '', eq.join('\n')].map((s) => s.trim()).filter(Boolean).join('\n\n').slice(0, 29000);
+/** Текст объявления (lib/sale-text.ts). Авто.ру принимает до 30 000 знаков простого текста. */
+export function autoruDescription(car: Parameters<typeof saleText>[0], company: string) {
+  return saleText(car, company).slice(0, 29000);
 }
 
 /** Фото для Авто.ру (до 40). Как на Авито: если последнее фото — с госномером, оно всегда попадает в объявление. */
@@ -158,7 +157,7 @@ export function autoruPhotos(car: { photos: string | null; platePhoto?: boolean 
 }
 
 /** Один элемент <car> фида. photoUrl — абсолютный адрес JPEG для каждого фото. */
-export function autoruCarXml(car: Car, mod: AutoruMod, photoUrl: (p: string) => string) {
+export function autoruCarXml(car: Car, mod: AutoruMod, photoUrl: (p: string) => string, company: string) {
   const x = avitoExtra(car);
   const doors = Number((mod.body.match(/(\d) дв/) || [])[1]) || 0;
   const photos = autoruPhotos(car);
@@ -179,7 +178,7 @@ export function autoruCarXml(car: Car, mod: AutoruMod, photoUrl: (p: string) => 
     tag('unique_id', `crave-${car.id}`),
     tag('price', car.price ? Math.round(car.price / 100) : 0),
     tag('with_nds', car.priceVat ? 'true' : 'false'),
-    tag('description', autoruDescription(car)),
+    tag('description', autoruDescription(car, company)),
     photos.length ? `<images>${photos.map((p) => tag('image', photoUrl(p))).join('')}</images>` : '',
     '</car>',
   ].filter(Boolean).join('\n');
