@@ -800,7 +800,7 @@ export async function carFileAction(_: ActionState, fd: FormData): Promise<Actio
     }
     const exists = carType === 'vehicle' ? await db.vehicle.findUnique({ where: { id: carId } }) : await db.saleCar.findUnique({ where: { id: carId } });
     if (!exists) throw new Error('Автомобиль не найден');
-    const kind = ['pts', 'sts', 'osago', 'kasko', 'contract', 'diagnostic', 'other'].includes(str(fd, 'kind')) ? str(fd, 'kind') : 'other';
+    const kind = ['pts', 'sts', 'osago', 'kasko', 'contract', 'report', 'diagnostic', 'other'].includes(str(fd, 'kind')) ? str(fd, 'kind') : 'other';
     const { saveDocs } = await import('@/lib/files');
     const saved = await saveDocs(fd.getAll('files') as File[], `cars/${carType}/${carId}`);
     if (!saved.length) throw new Error('Выберите файл');
