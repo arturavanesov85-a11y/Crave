@@ -10,7 +10,8 @@ import { parseLocal } from '@/lib/dates';
 import { can, Forbidden } from '@/lib/permissions';
 import { audit, normalizePhone } from '@/lib/orders';
 import { BUYER_FIELDS, sitePhotos, type Buyer } from '@/lib/sales';
-import { removePublicFolder, removePublicPhoto, savePublicPhotos } from '@/lib/public-media';
+import { savePublicPhotos } from '@/lib/public-media';
+import { dropPhotoIfUnused, dropSaleFolderIfUnused } from '@/lib/shared-photos';
 import { cleanEquipment, cleanHighlights } from '@/lib/sale-text';
 import { AUTO_FIELDS } from '@/lib/site-settings';
 
@@ -37,12 +38,6 @@ async function run(fn: () => Promise<string | void>): Promise<ActionState> {
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'Не удалось выполнить действие' };
   }
-}
-
-/** Фото удаляется с диска, только если его не использует другое объявление. */
-async function dropPhotoIfUnused(url: string, exceptId: string) {
-  const others = await db.saleCar.count({ where: { id: { not: exceptId }, photos: { contains: url } } });
-  if (!others) await removePublicPhoto(url);
 }
 
 export async function saleCarSaveAction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -178,7 +173,7 @@ export async function saleCarPhotoAction(_: ActionState, fd: FormData): Promise<
     const op = str(fd, 'op');
     if (op === 'remove') {
       photos.splice(i, 1);
-      await dropPhotoIfUnused(url, car.id);
+      await dropPhotoIfUnused(db, url, { saleCarId: car.id });
     } else if (op === 'cover') photos.unshift(...photos.splice(i, 1));
     else if (op === 'left' && i > 0) [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]];
     else if (op === 'right' && i < photos.length - 1) [photos[i + 1], photos[i]] = [photos[i], photos[i + 1]];
@@ -280,9 +275,9 @@ export async function saleCarDeleteAction(_: ActionState, fd: FormData): Promise
   const res = await run(async () => {
     const user = await guard();
     const car = await db.saleCar.findUniqueOrThrow({ where: { id: str(fd, 'id') } });
-    for (const p of json<string[]>(car.photos, [])) await dropPhotoIfUnused(p, car.id);
+    for (const p of json<string[]>(car.photos, [])) await dropPhotoIfUnused(db, p, { saleCarId: car.id });
     await db.saleCar.delete({ where: { id: car.id } });
-    await removePublicFolder(`sales/${car.id}`);
+    await dropSaleFolderIfUnused(db, car.id);
     await audit(db, user.id, 'salecar.delete', 'salecar', car.id, { title: car.title });
   });
   if (res?.error) return res;

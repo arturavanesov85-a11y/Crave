@@ -7,7 +7,8 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createSession, currentUser, destroySession, hashPassword, toSessionUser, verifyPassword } from '@/lib/auth';
 import { db, json } from '@/lib/db';
-import { removePublicPhoto, savePublicPhotos } from '@/lib/public-media';
+import { savePublicPhotos } from '@/lib/public-media';
+import { dropPhotoIfUnused } from '@/lib/shared-photos';
 import { parseLocal } from '@/lib/dates';
 import { BookingConflict, occupy, withBookingLock } from '@/lib/booking';
 import { orderMoney, post, reverse } from '@/lib/ledger';
@@ -555,8 +556,7 @@ export async function vehiclePhotoAction(_: ActionState, fd: FormData): Promise<
     else if (op === 'right' && i < photos.length - 1) [photos[i + 1], photos[i]] = [photos[i], photos[i + 1]];
     await db.vehicle.update({ where: { id: v.id }, data: { photos: JSON.stringify(photos) } });
     if (op === 'remove') {
-      const used = (await db.vehicle.count({ where: { id: { not: v.id }, photos: { contains: url } } })) + (await db.saleCar.count({ where: { photos: { contains: url } } }));
-      if (!used) await removePublicPhoto(url);
+      await dropPhotoIfUnused(db, url, { vehicleId: v.id });
       await audit(db, user.id, 'vehicle.photos.remove', 'vehicle', v.id, { url });
       return 'Фото удалено';
     }
