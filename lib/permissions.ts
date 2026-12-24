@@ -74,7 +74,7 @@ const ROLES: Record<string, { label: string; directions: Direction[]; perms: Per
     perms: ['rental.read.assigned', 'rental.inspect', 'fleet.read', 'deposit.withhold.request', 'tg.rental'],
   },
   finance: {
-    label: 'Финансист',
+    label: 'Финансовый директор',
     directions: ['rental', 'sales', 'service'],
     perms: ['rental.read', 'customers.read', 'fleet.read', 'payment.accept', 'refund.issue', 'ledger.reverse', 'finance.view', 'finance.expenses', 'finance.result', 'export.run'],
   },

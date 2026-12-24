@@ -102,7 +102,7 @@ describe('тарифы, статусы и финансы', () => {
     await post(db, { kind: 'deposit.in', amount: 5000000, basis: 'залог', createdById: manager.id, orderId: a.id });
     const opts = { holdDays: 21, allowDebt: false, canRefund: true };
     await expect(completeOrder(manager, a.id, opts)).rejects.toThrow(/Остался долг/);
-    await expect(completeOrder(manager, a.id, { ...opts, canRefund: false, payment: { amount: m1.debt, method: 'card' }, depositRefund: { amount: 3000000, method: 'card' } })).rejects.toThrow(/руководитель или финансист/);
+    await expect(completeOrder(manager, a.id, { ...opts, canRefund: false, payment: { amount: m1.debt, method: 'card' }, depositRefund: { amount: 3000000, method: 'card' } })).rejects.toThrow(/руководитель или финансовый директор/);
     // Доплата, возврат 30 000 залога сразу, 20 000 — на проверку штрафов.
     const m2 = await completeOrder(manager, a.id, { ...opts, payment: { amount: m1.debt, method: 'card' }, depositRefund: { amount: 3000000, method: 'card' } });
     expect(m2.debt).toBe(0);

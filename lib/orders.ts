@@ -419,7 +419,7 @@ export async function completeOrder(user: SessionUser, id: string, input: Comple
     }
     let m = await orderMoney(tx, id);
     if (m.debt < 0 && input.overpayRefund && input.overpayRefund.amount > 0) {
-      if (!input.canRefund) throw new Error('Возврат переплаты проводит руководитель или финансист');
+      if (!input.canRefund) throw new Error('Возврат переплаты проводит руководитель или финансовый директор');
       if (input.overpayRefund.amount > -m.debt) throw new Error(`Возврат больше переплаты (${-m.debt / 100} ₽)`);
       await post(tx, { ...base, kind: 'payment.refund', amount: input.overpayRefund.amount, method: input.overpayRefund.method, basis: 'Возврат переплаты при завершении заказа' });
       notes.push(`возврат переплаты ${input.overpayRefund.amount / 100} ₽`);
@@ -428,7 +428,7 @@ export async function completeOrder(user: SessionUser, id: string, input: Comple
     if (m.debt > 0 && !input.allowDebt) throw new Error(`Остался долг ${m.debt / 100} ₽ — примите доплату или отметьте «Завершить с долгом»`);
 
     if (input.depositRefund && input.depositRefund.amount > 0) {
-      if (!input.canRefund) throw new Error('Возврат залога проводит руководитель или финансист');
+      if (!input.canRefund) throw new Error('Возврат залога проводит руководитель или финансовый директор');
       if (input.depositRefund.amount > m.depositBalance) throw new Error(`Возврат больше остатка залога (${m.depositBalance / 100} ₽)`);
       await post(tx, { ...base, kind: 'deposit.refund', amount: input.depositRefund.amount, method: input.depositRefund.method, basis: 'Возврат залога при завершении заказа' });
       notes.push(`возвращено залога ${input.depositRefund.amount / 100} ₽`);

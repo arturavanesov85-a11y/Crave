@@ -104,7 +104,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <label className="field">Вернуть переплату, ₽<input className="input" name="overpay" inputMode="decimal" defaultValue={String(-m.debt / 100)} /></label>
             <label className="field">Способ<select className="input" name="overpayMethod"><option value="transfer">Перевод</option><option value="card">Карта</option><option value="cash">Наличные</option></select></label>
           </div>
-        ) : <p className="muted small">Переплату вернёт руководитель или финансист.</p>) : null}
+        ) : <p className="muted small">Переплату вернёт руководитель или финансовый директор.</p>) : null}
         {m.depositBalance > 0 ? (refund ? (
           <>
             <div className="grid-2">
@@ -116,7 +116,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         ) : (
           <>
             <input type="hidden" name="holdDays" value="21" />
-            <p className="muted small">Залог вернёт руководитель или финансист; заказ появится у них в «Залоги к возврату».</p>
+            <p className="muted small">Залог вернёт руководитель или финансовый директор; заказ появится у них в «Залоги к возврату».</p>
           </>
         )) : null}
       </ActionDialog>

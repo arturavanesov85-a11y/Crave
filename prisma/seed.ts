@@ -18,7 +18,7 @@ const TEST_USERS = [
   { email: 'head@crave.test', fullName: 'Руководитель проката (тест)', role: 'rental_head' },
   { email: 'manager@crave.test', fullName: 'Менеджер проката (тест)', role: 'rental_manager' },
   { email: 'handover@crave.test', fullName: 'Сотрудник выдачи (тест)', role: 'handover' },
-  { email: 'finance@crave.test', fullName: 'Финансист (тест)', role: 'finance' },
+  { email: 'finance@crave.test', fullName: 'Финансовый директор (тест)', role: 'finance' },
   { email: 'sales@crave.test', fullName: 'Сотрудник автосалона (тест)', role: 'sales_staff' },
   { email: 'service@crave.test', fullName: 'Сотрудник сервиса (тест)', role: 'service_staff' },
   { email: 'admin@crave.test', fullName: 'Тех. администратор (тест)', role: 'tech_admin' },
